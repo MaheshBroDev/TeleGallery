@@ -4,18 +4,54 @@ import { Readable } from 'node:stream';
 import { BOT_TOKEN, BOT_USERNAME, STORAGE_CHAT_ID, TELEGRAM_API, CHUNK_SIZE, telegramEnabled } from './config.js';
 
 /** Telegram Bot API helper with upload/download + graceful local fallback. */
-async function call(method, body, { signal } = {}) {
-	if (!telegramEnabled) throw new Error('TELEGRAM_BOT_TOKEN is not configured');
-	const res = await fetch(`${TELEGRAM_API}/bot${BOT_TOKEN}/${method}`, {
-		method: 'POST',
-		body,
-		signal
-	});
-	const json = await res.json().catch(() => null);
-	if (!res.ok || !json?.ok) {
-		throw new Error(`Telegram ${method} failed: ${json?.description || res.status}`);
+const MAX_PARALLEL = Math.max(1, Number(process.env.TELEGRAM_CONCURRENCY) || 8);
+let running = 0;
+const waiting = [];
+
+function acquire() {
+	if (running < MAX_PARALLEL) {
+		running++;
+		return Promise.resolve();
 	}
-	return json.result;
+	return new Promise((resolve) => waiting.push(resolve));
+}
+
+function release() {
+	const next = waiting.shift();
+	if (next) next();
+	else running--;
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * One Bot API call, behind a global concurrency gate so 400 sessions cannot open
+ * 400 sockets at once, with retry_after honoured on 429 and a bounded retry on 5xx.
+ */
+async function call(method, body, { signal, attempts = 3 } = {}) {
+	if (!telegramEnabled) throw new Error('Telegram is not connected');
+	await acquire();
+	try {
+		for (let attempt = 1; ; attempt++) {
+			const res = await fetch(`${TELEGRAM_API}/bot${BOT_TOKEN}/${method}`, {
+				method: 'POST',
+				body,
+				signal
+			});
+			const json = await res.json().catch(() => null);
+			if (res.ok && json?.ok) return json.result;
+
+			const retryAfter = Number(json?.parameters?.retry_after) || 0;
+			const retryable = res.status === 429 || res.status >= 500;
+			if (retryable && attempt < attempts && !signal?.aborted) {
+				await pause(retryAfter ? retryAfter * 1000 : 300 * attempt);
+				continue;
+			}
+			throw new Error(`Telegram ${method} failed: ${json?.description || res.status}`);
+		}
+	} finally {
+		release();
+	}
 }
 
 export async function getMe() {
@@ -47,18 +83,18 @@ export function verifyTelegramAuth(payload) {
  * Store one chunk of a file in Telegram as a document.
  * Returns the Telegram coordinates of the stored message.
  */
-export async function uploadChunk({ buffer, filename, chatId, signal }) {
+export async function uploadChunk({ blob, filename, chatId, signal }) {
 	if (!telegramEnabled) {
 		return { storage: 'local' };
 	}
 	const chat = chatId || STORAGE_CHAT_ID;
-	if (!chat) throw new Error('TELEGRAM_STORAGE_CHAT_ID or chat_id from the login flow is required');
+	if (!chat) throw new Error('A storage chat is required before files can be saved');
 
 	const form = new FormData();
 	form.append('chat_id', chat);
 	form.append('disable_notification', 'true');
 	form.append('caption', filename.slice(0, 1000));
-	form.append('document', new Blob([buffer], { type: 'application/octet-stream' }), filename);
+	form.append('document', blob, filename);
 
 	const result = await call('sendDocument', form, { signal });
 	const doc = result.document || result.audio || result.video;
@@ -68,7 +104,7 @@ export async function uploadChunk({ buffer, filename, chatId, signal }) {
 		tgChatId: String(result.chat.id),
 		tgMessageId: result.message_id,
 		tgFileId: doc.file_id,
-		size: doc.file_size ?? buffer.length
+		size: doc.file_size ?? blob.size
 	};
 }
 

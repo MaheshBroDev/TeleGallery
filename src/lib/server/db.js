@@ -8,6 +8,10 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 export const db = new Database(path.join(DATA_DIR, 'telegallery.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
+db.pragma('busy_timeout = 5000');
+db.pragma('synchronous = NORMAL');
+db.pragma('cache_size = -16000');
+db.pragma('temp_store = MEMORY');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (

@@ -11,7 +11,7 @@ export function newId() {
 export function listFolder(userId, parentId) {
 	const rows = db
 		.prepare(
-			`SELECT * FROM files WHERE user_id = ? AND deleted_at IS NULL
+			`SELECT * FROM files WHERE user_id = ? AND deleted_at IS NULL AND storage != 'pending'
 			 AND ((? IS NULL AND parent_id IS NULL) OR parent_id = ?)
 			 ORDER BY kind = 'folder' DESC, name COLLATE NOCASE ASC`
 		)
@@ -263,7 +263,9 @@ export function emptyTrash(userId) {
 
 export function listStarred(userId) {
 	return db
-		.prepare('SELECT * FROM files WHERE user_id = ? AND deleted_at IS NULL AND starred = 1 ORDER BY updated_at DESC')
+		.prepare(
+			`SELECT * FROM files WHERE user_id = ? AND deleted_at IS NULL AND starred = 1 AND storage != 'pending' ORDER BY updated_at DESC`
+		)
 		.all(userId)
 		.map(toFile);
 }
@@ -271,7 +273,7 @@ export function listStarred(userId) {
 export function listRecent(userId, limit = 24) {
 	return db
 		.prepare(
-			`SELECT * FROM files WHERE user_id = ? AND deleted_at IS NULL AND kind = 'file'
+			`SELECT * FROM files WHERE user_id = ? AND deleted_at IS NULL AND kind = 'file' AND storage != 'pending'
 			 ORDER BY created_at DESC LIMIT ?`
 		)
 		.all(userId, limit)
@@ -282,7 +284,7 @@ export function search(userId, query) {
 	const q = `%${String(query || '').replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 	return db
 		.prepare(
-			`SELECT * FROM files WHERE user_id = ? AND deleted_at IS NULL
+			`SELECT * FROM files WHERE user_id = ? AND deleted_at IS NULL AND storage != 'pending'
 			 AND name LIKE ? ESCAPE '\\' COLLATE NOCASE
 			 ORDER BY kind = 'folder' DESC, name COLLATE NOCASE ASC LIMIT 200`
 		)
@@ -294,7 +296,7 @@ export function usage(userId) {
 	const row = db
 		.prepare(
 			`SELECT COUNT(*) AS files, COALESCE(SUM(size),0) AS bytes FROM files
-			 WHERE user_id = ? AND deleted_at IS NULL AND kind = 'file'`
+			 WHERE user_id = ? AND deleted_at IS NULL AND kind = 'file' AND storage != 'pending'`
 		)
 		.get(userId);
 	const trashed = db

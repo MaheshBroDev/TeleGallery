@@ -1,49 +1,100 @@
 import fs from 'node:fs';
-import { CHUNK_SIZE, MAX_FILE_SIZE, STORAGE_CHAT_ID, telegramEnabled } from './config.js';
+import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import {
+	CHUNK_SIZE,
+	MAX_FILE_SIZE,
+	STORAGE_CHAT_ID,
+	UPLOAD_DIR
+} from './config.js';
 import { uploadChunk, deleteMessages } from './telegram.js';
+import { storageMode } from './storage.js';
 import { db, nowIso } from './db.js';
 import { addPart, blobPath, completeUpload, initUpload, partsOf, purgeFile, toFile } from './files.js';
 
 export const MAX_CHUNK_BYTES = CHUNK_SIZE;
 export const MAX_BYTES = MAX_FILE_SIZE;
 
+/** Copy a request body to disk without ever holding the chunk in memory. */
+async function spoolBody(request, dest, limit) {
+	if (!request.body) throw Object.assign(new Error('Empty chunk'), { status: 400 });
+	let total = 0;
+	let overflow = false;
+	const meter = new Transform({
+		transform(chunk, _encoding, done) {
+			total += chunk.length;
+			if (total > limit) {
+				overflow = true;
+				done();
+			} else {
+				done(null, chunk);
+			}
+		}
+	});
+	await pipeline(Readable.fromWeb(request.body), meter, fs.createWriteStream(dest));
+	if (overflow) throw Object.assign(new Error('Chunk too large'), { status: 413 });
+	return total;
+}
+
 /**
- * Receive a single chunk (as raw binary or multipart) and persist it either into the
- * user's Telegram chat or, when Telegram isn't configured, into local blob storage.
+ * Receive a single chunk and persist it either into the user's Telegram chat or, when
+ * Telegram is not configured, into local blob storage. The body is streamed to disk
+ * first: 400 sessions uploading at once must not mean 400 open 45 MB buffers.
  */
-export async function receiveChunk(event, { fileId, index, raw }) {
+export async function receiveChunk(event, { fileId, index }) {
 	const user = event.locals.user;
 	const row = db.prepare('SELECT * FROM files WHERE id = ? AND user_id = ?').get(fileId, user.id);
 	if (!row) return { error: 'Upload target not found', status: 404 };
+	if (!Number.isInteger(index) || index < 0) return { error: 'Invalid part', status: 400 };
 	if (index === 0) db.prepare('DELETE FROM parts WHERE file_id = ?').run(fileId);
 
-	const buffer = Buffer.from(await event.request.arrayBuffer());
-	if (!buffer.length) return { error: 'Empty chunk', status: 400 };
-	if (buffer.length > MAX_CHUNK_BYTES + 1024) return { error: 'Chunk too large', status: 413 };
-
 	const chatId = STORAGE_CHAT_ID || user.tgId;
+	const mode = storageMode();
+	if (mode === 'mtproto') {
+		return { error: 'Per-account storage is not available yet', status: 503 };
+	}
+	const sendToTelegram = mode === 'telegram' && Boolean(chatId);
+	const dest = sendToTelegram
+		? path.join(UPLOAD_DIR, `${fileId}-${index}.tmp`)
+		: blobPath({ idx: index }, fileId);
+
+	let size;
+	try {
+		size = await spoolBody(event.request, dest, MAX_CHUNK_BYTES + 1024);
+	} catch (err) {
+		if (sendToTelegram) fs.rm(dest, { force: true }, () => {});
+		return {
+			error: err.status === 413 ? 'That part is too large' : 'The upload was interrupted',
+			status: err.status || 400
+		};
+	}
+
+	if (!size) {
+		if (sendToTelegram) fs.rm(dest, { force: true }, () => {});
+		return { error: 'Empty chunk', status: 400 };
+	}
+
 	let record;
 	try {
-		if (telegramEnabled && chatId) {
-			const stored = await uploadChunk({
-				buffer,
-				filename: `${row.id}-${String(index).padStart(4, '0')}-${row.name}`.slice(0, 120),
-				chatId
-			});
+		if (sendToTelegram) {
+			const blob = await fs.openAsBlob(dest);
+			const filename = `${row.id}-${String(index).padStart(4, '0')}-${row.name}`.slice(0, 120);
+			const stored = await uploadChunk({ blob, filename, chatId });
 			record = {
-				size: buffer.length,
+				size,
 				tgChatId: stored.tgChatId,
 				tgMessageId: stored.tgMessageId,
 				tgFileId: stored.tgFileId,
 				blobPath: null
 			};
 		} else {
-			const dest = blobPath({ idx: index }, fileId);
-			fs.writeFileSync(dest, buffer);
-			record = { size: buffer.length, tgChatId: null, tgMessageId: null, tgFileId: null, blobPath: dest };
+			record = { size, tgChatId: null, tgMessageId: null, tgFileId: null, blobPath: dest };
 		}
 	} catch (err) {
 		return { error: `Storage failed: ${err.message}`, status: 502 };
+	} finally {
+		if (sendToTelegram) fs.rm(dest, { force: true }, () => {});
 	}
 
 	addPart(fileId, index, record);
@@ -55,8 +106,22 @@ export function finalizeUpload(event, fileId) {
 	const user = event.locals.user;
 	const row = db.prepare('SELECT * FROM files WHERE id = ? AND user_id = ?').get(fileId, user.id);
 	if (!row) return { error: 'Upload not found', status: 404 };
+
 	const parts = partsOf(fileId);
-	const total = parts.reduce((s, p) => s + p.size, 0);
+	if (!parts.length) return { error: 'No parts arrived for that file', status: 400 };
+
+	const total = parts.reduce((sum, p) => sum + p.size, 0);
+	if (total > MAX_FILE_SIZE) {
+		purgeFile(user.id, fileId);
+		return { error: 'That file is larger than this drive accepts', status: 413 };
+	}
+	if (row.size && total !== row.size) {
+		return {
+			error: `That upload is incomplete: ${total} of ${row.size} bytes arrived`,
+			status: 409
+		};
+	}
+
 	const storage = parts.every((p) => p.blob_path) ? 'local' : 'telegram';
 	db.prepare('UPDATE files SET size = ?, storage = ?, updated_at = ? WHERE id = ?').run(
 		total,
