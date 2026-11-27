@@ -40,11 +40,21 @@
 	--wine: #a63d53;
 	--moss: #2f6b4f;
 	--ochre: #8a6a1f;
+	/* the vault: the entry surfaces' deep ground, the same in both themes */
+	--vault: #0b1719;
+	--vault-ink: #eaf1ee;
+	--vault-quiet: #9fb3ad;
+	--vault-line: rgba(234, 241, 238, 0.16);
+	--vault-accent: #5ad1c8;
+	--on-thread: #f7fbfa;
 	color-scheme: light;
 }
 
 [data-theme='dark'] {
 	--mist: #101b1d;
+	--vault: #070f11;
+	--vault-line: rgba(234, 241, 238, 0.14);
+	--on-thread: #06181a;
 	--shell: #16262a;
 	--veil: #1d3034;
 	--ink: #e8efec;
@@ -150,7 +160,7 @@ body {
 
 	.btn-primary {
 		background: var(--thread);
-		color: #f7fbfa;
+		color: var(--on-thread);
 	}
 	.btn-primary:hover:not(:disabled) {
 		background: color-mix(in oklab, var(--thread) 86%, #000 14%);
@@ -228,6 +238,33 @@ body {
 		background: var(--shell);
 		border: 1px solid var(--line);
 		border-radius: 14px;
+	}
+
+	/* the vault panel keeps its own deep ground in both themes */
+	.vault {
+		background: var(--vault);
+		color: var(--vault-ink);
+	}
+	.vault-quiet {
+		color: var(--vault-quiet);
+	}
+	.vault-rule {
+		border-color: var(--vault-line);
+	}
+	.vault-node {
+		background: var(--vault);
+		border: 1px solid var(--vault-line);
+	}
+	.vault-accent {
+		color: var(--vault-accent);
+	}
+
+	.cta {
+		background: var(--thread);
+		color: var(--on-thread);
+	}
+	.cta-disc {
+		background: color-mix(in oklab, var(--on-thread) 14%, transparent);
 	}
 
 	.tag {

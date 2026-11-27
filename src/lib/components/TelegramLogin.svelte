@@ -23,13 +23,9 @@
 	{#if enabled && botUsername}
 		<div bind:this={container}></div>
 	{:else}
-		<div class="w-full border border-rule border-dashed px-4 py-3.5">
-			<p class="text-[11px] text-warn">Not configured</p>
-			<p class="mt-2 text-[12px] leading-6 text-ink-2">
-				Add <code class="border border-rule bg-paper-3 px-1 text-[11.5px]">TELEGRAM_BOT_TOKEN</code> and
-				<code class="border border-rule bg-paper-3 px-1 text-[11.5px]">TELEGRAM_BOT_USERNAME</code> to
-				<code class="border border-rule bg-paper-3 px-1 text-[11.5px]">.env</code> to show the official
-				Telegram widget.
+		<div class="w-full border border-dashed border-rule-strong px-4 py-3.5">
+			<p class="text-[12.5px] leading-6 text-ink-2">
+			Telegram sign-in is not available right now. Ask the person who invited you to open access.
 			</p>
 		</div>
 	{/if}

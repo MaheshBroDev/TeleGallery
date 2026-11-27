@@ -9,10 +9,10 @@
 </script>
 
 <svelte:head>
-	<title>{data.siteName} — Unlimited Personal Cloud</title>
+	<title>{data.siteName} · Private drive</title>
 	<meta
 		name="description"
-		content="Store, manage, and access your files securely from anywhere. Unlimited storage powered by Telegram."
+		content="A private place for your files, kept in your own Telegram chat."
 	/>
 </svelte:head>
 
