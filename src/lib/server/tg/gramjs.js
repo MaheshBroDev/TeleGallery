@@ -80,6 +80,13 @@ export async function submitCode({ state, code }) {
 		if (/SESSION_PASSWORD_NEEDED/i.test(raw)) {
 			const passwordKey = `pw_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 			pending.set(passwordKey, { client, apiId, apiHash, state, at: Date.now() });
+			const abandon = setTimeout(() => {
+				const entry = pending.get(passwordKey);
+				if (!entry) return;
+				pending.delete(passwordKey);
+				entry.client.disconnect().catch(() => {});
+			}, 10 * 60 * 1000);
+			abandon.unref?.();
 			return { step: 'password', state: { ...state, passwordKey } };
 		}
 		await client.disconnect().catch(() => {});
