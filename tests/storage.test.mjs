@@ -77,3 +77,26 @@ test('an unfinished upload is hidden from lists, search and recent until it fini
 	assert.equal(files.listFolder(uid, null).length, 1, 'a finished upload lists');
 	assert.equal(files.search(uid, 'draft').length, 1);
 });
+
+test('re-sending a part replaces it instead of duplicating', async () => {
+	const { db } = await import('../src/lib/server/db.js');
+	const files = await import('../src/lib/server/files.js');
+	const now = new Date().toISOString();
+	const uid = Number(
+		db
+			.prepare('INSERT INTO users(tg_id,first_name,created_at) VALUES (?,?,?)')
+			.run('parts-' + Date.now(), 'Parts', now).lastInsertRowid
+	);
+	const f = files.initUpload(uid, {
+		parentId: null,
+		name: 'retry.bin',
+		size: 20,
+		mime: 'application/octet-stream',
+		totalParts: 2
+	});
+	files.addPart(f.id, 0, { size: 10 });
+	files.addPart(f.id, 0, { size: 10 });
+	files.addPart(f.id, 1, { size: 10 });
+	assert.equal(files.partsOf(f.id).length, 2);
+	assert.equal(files.partsOf(f.id).reduce((sum, p) => sum + p.size, 0), 20);
+});

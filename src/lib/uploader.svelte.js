@@ -76,7 +76,7 @@ class Uploader {
 			for (let index = 0; index < total; index++) {
 				const start = index * chunkSize;
 				const blob = file.slice(start, Math.min(start + chunkSize, item.size));
-				await this.#sendChunk(fileId, index, blob, (sent) => patch({ loaded: start + sent }));
+				await this.#sendChunkWithRetry(fileId, index, blob, (sent) => patch({ loaded: start + sent }));
 				patch({ loaded: Math.min(item.size, start + blob.size) });
 			}
 
@@ -96,6 +96,21 @@ class Uploader {
 		}
 	}
 
+	/** A chunk may be retried: the server replaces the part for a repeated index. */
+	async #sendChunkWithRetry(fileId, index, blob, onProgress) {
+		let last;
+		for (let attempt = 0; attempt < 3; attempt++) {
+			try {
+				return await this.#sendChunk(fileId, index, blob, onProgress);
+			} catch (err) {
+				last = err;
+				if (!err.retryable || attempt === 2) throw err;
+				await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** attempt));
+			}
+		}
+		throw last;
+	}
+
 	#sendChunk(fileId, index, blob, onProgress) {
 		return new Promise((resolve, reject) => {
 			const xhr = new XMLHttpRequest();
@@ -110,9 +125,10 @@ class Uploader {
 				} catch {
 					/* the response was not ours to read */
 				}
-				reject(new Error(humanError(xhr.status, message)));
+				const retryable = xhr.status >= 500 || xhr.status === 408 || xhr.status === 429;
+				reject(Object.assign(new Error(humanError(xhr.status, message)), { retryable }));
 			};
-			xhr.onerror = () => reject(new Error('The connection dropped. Try that file again.'));
+			xhr.onerror = () => reject(Object.assign(new Error('The connection dropped. Trying again.'), { retryable: true }));
 			xhr.send(blob);
 		});
 	}

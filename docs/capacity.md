@@ -68,10 +68,21 @@ When it is built, the sessions need:
 | Knob | Default | Effect |
 |---|---|---|
 | `TELEGRAM_CONCURRENCY` | 8 | parallel Bot API calls; raise for a local Bot API server, not for api.telegram.org |
-| `TELEGRAM_CHUNK_SIZE` | 45 MB | smaller chunks mean more messages but less memory per transfer |
+| `TELEGRAM_CHUNK_SIZE` | 16 MB | smaller parts mean more messages but survive a slow uplink and a proxy timeout |
 | `BODY_SIZE_LIMIT` | 50M (image) | must clear one chunk |
 | `STORAGE_MODE` | telegram if a token exists | selects backend |
 | `MAX_FILE_SIZE` | 4 GiB | enforced at init, at finish and per chunk |
+
+## What the proxy taught us
+
+A 45 MB part uploaded over a 6 Mbit/s uplink took about a minute, and the edge proxy answered
+504 Gateway Timeout before the app could reply. The app stayed healthy (RSS stayed near 72 MB
+while the body was abandoned), which confirms the streaming path, and it also proves the part size
+is a deployment constraint, not a storage one. Two changes follow:
+
+- the default part is 16 MB, which clears a 60s proxy timeout down to about 2 Mbit/s;
+- a part is now idempotent (re-sending an index replaces it) and the client retries a 5xx or a
+  dropped connection twice, so a transient edge timeout no longer loses the whole file.
 
 ## Risks this does not remove
 

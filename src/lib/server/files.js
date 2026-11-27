@@ -120,6 +120,7 @@ export function initUpload(userId, { parentId, name, size, mime, totalParts }) {
 }
 
 export function addPart(fileId, idx, { size, storage, tgChatId, tgMessageId, tgFileId, blobPath }) {
+	db.prepare('DELETE FROM parts WHERE file_id = ? AND idx = ?').run(fileId, idx);
 	db.prepare(
 		`INSERT INTO parts (file_id, idx, size, tg_chat_id, tg_message_id, tg_file_id, blob_path)
 		 VALUES (?,?,?,?,?,?,?)`
