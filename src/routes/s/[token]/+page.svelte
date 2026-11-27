@@ -73,7 +73,7 @@
 
 			<div class="mt-5">
 				{#if file.kind === 'folder'}
-                    <a class="text-accent text-sm" href={`/s/${data.token}`}>Shared folder root</a>
+                    <a class="text-accent text-sm" href={`/s/${data.token}`}>Back to the folder</a>
                     {#each data.children as child}
                         <a class="block border-b border-rule py-3" href={child.kind === 'folder' ? `/s/${data.token}?item=${encodeURIComponent(child.id)}` : `/s/${data.token}/file?item=${encodeURIComponent(child.id)}`}>
                             {child.kind === 'folder' ? '📁' : '📄'} {child.name}
@@ -115,7 +115,7 @@
 			</div>
 
 			<p class="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-ink-3">
-				<Lock size={10} /> Streamed from the owner’s Telegram storage
+				<Lock size={10} /> Shared privately
 			</p>
 		{/if}
 	</main>

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-process.env.DATA_DIR = new URL('../.tmp-test-data-storage', import.meta.url).pathname;
+process.env.DATA_DIR = new URL('../.tmp-test-data/storage', import.meta.url).pathname;
 process.env.TELEGRAM_BOT_TOKEN = '';
 
 const { storageMode, parseProxies, proxyFor, mtprotoConfig, describeStorage } = await import(
