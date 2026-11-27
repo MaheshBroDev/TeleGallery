@@ -47,7 +47,7 @@
 									{#if item.status === 'error'}
 										<span class="text-danger">{item.error}</span>
 									{:else if item.status === 'done'}
-										{formatBytes(item.size)} · stored
+										{formatBytes(item.size)} · Saved
 									{:else}
 										{formatBytes(item.loaded)} / {formatBytes(item.size)}
 									{/if}

@@ -2,11 +2,10 @@
 	import Topbar from '#lib/components/Topbar.svelte';
 	import { formatBytes } from '#lib/format.js';
 	import { toasts } from '#lib/toast.svelte.js';
-	import { LogOut, Copy, Send, ArrowUpRight, Monitor, Smartphone, Trash2 } from 'lucide-svelte';
+	import { LogOut, Monitor, Smartphone, Trash2 } from 'lucide-svelte';
 import { invalidateAll } from '$app/navigation';
 
 	let { data } = $props();
-	let copied = $state('');
     async function switchAccount(userId) {
         try {
             const res = await fetch('/api/accounts', { method:'POST', headers: {'content-type':'application/json'}, body:JSON.stringify({userId}) });
@@ -37,13 +36,6 @@ import { invalidateAll } from '$app/navigation';
 	const name = $derived(
 		[user.firstName, user.lastName].filter(Boolean).join(' ') || user.username || 'Telegram user'
 	);
-
-	async function copy(text, key) {
-		await navigator.clipboard.writeText(text);
-		copied = key;
-		toasts.success('Copied');
-		setTimeout(() => (copied = ''), 1500);
-	}
 
 	async function revoke(id) {
 		busySession = id;
@@ -182,7 +174,6 @@ import { invalidateAll } from '$app/navigation';
 		<section class="mt-10 border-t border-rule pt-4">
 			<div class="flex items-center justify-between">
 				<span class="text-[11.5px] font-medium text-ink-3">03 — Storage</span>
-				<span class="tag">unlimited</span>
 			</div>
 
 			<dl class="mt-4 grid gap-px border border-rule bg-rule sm:grid-cols-3">
@@ -217,51 +208,32 @@ import { invalidateAll } from '$app/navigation';
 
 		<!-- telegram -->
 		<section class="mt-10 border-t border-rule pt-4">
-			<span class="text-[11.5px] font-medium text-ink-3">04 — Telegram connection</span>
-			<dl class="mt-3 border-t border-rule">
-				{#each [{ k: 'Bot', v: s.botUsername ? '@' + s.botUsername : 'not configured', copyable: s.botUsername }, { k: 'Storage chat', v: s.storageChat || 'your own account with the bot' }, { k: 'Mode', v: s.telegramEnabled ? 'telegram storage' : 'local demo storage' }] as row}
-					<div class="flex items-center justify-between gap-4 border-b border-rule py-2.5">
-						<dt class="text-[11.5px] font-medium text-ink-3">{row.k}</dt>
-						<dd class="flex items-center gap-2 text-[11.5px] text-ink-2">
-							{row.v}
-							{#if row.copyable}
-								<button class="text-ink-3 transition-colors hover:text-ink" onclick={() => copy(row.v, row.k)}>
-									<Copy size={11} />
-								</button>
-							{/if}
-						</dd>
-					</div>
-				{/each}
-			</dl>
-
-			{#if !s.telegramEnabled}
-				<div class="mt-4 border-l-2 border-warn bg-paper-2 px-4 py-3">
-					<p class="text-[11.5px] font-medium text-warn">Not connected</p>
-					<p class="mt-1.5 text-[12.5px] leading-6 text-ink-2">
-						Add <code class="border border-rule bg-paper-3 px-1 text-[11.5px]">TELEGRAM_BOT_TOKEN</code>,
-						<code class="border border-rule bg-paper-3 px-1 text-[11.5px]">TELEGRAM_BOT_USERNAME</code> and
-						<code class="border border-rule bg-paper-3 px-1 text-[11.5px]">TELEGRAM_STORAGE_CHAT_ID</code>
-						to <code class="border border-rule bg-paper-3 px-1 text-[11.5px]">.env</code> and restart.
-						Uploads are currently kept on local disk.
-					</p>
-				</div>
-			{:else if s.botUsername}
-				<a class="btn btn-ghost mt-4" href="https://t.me/{s.botUsername}" target="_blank" rel="noreferrer">
-					<Send size={13} /> Open the bot in Telegram
-					<ArrowUpRight size={13} />
-				</a>
-			{/if}
+			<span class="text-[11.5px] font-medium text-ink-3">04 — Telegram</span>
+			<div class="mt-3 flex items-center justify-between gap-4 border-t border-rule py-3">
+				<span class="text-[12.5px] text-ink-2">Files are kept</span>
+				<span class="flex items-center gap-2 text-[12.5px] text-ink">
+					<span
+						class="h-1.5 w-1.5 rounded-full {s.telegramEnabled ? 'bg-success' : 'bg-warn'}"
+					></span>
+					{s.telegramEnabled ? 'in your Telegram chat' : 'on this server'}
+				</span>
+			</div>
+			<p class="mt-3 text-[12px] leading-6 text-ink-2">
+				{s.telegramEnabled
+					? 'Only you can open them. Nothing is shared unless you create a link.'
+					: 'Connect Telegram to keep your files in your own chat instead.'}
+			</p>
 		</section>
 
 		<!-- about -->
 		<section class="mt-10 border-t border-rule pt-4">
 			<span class="text-[11.5px] font-medium text-ink-3">05 — About</span>
 			<p class="mt-3 max-w-[38rem] text-[12.5px] leading-6 text-ink-2">
-				{s.siteName} writes each file to your Telegram chat as one or more documents and keeps only an index —
-				chat id, message id, file id — in SQLite. Downloads are reassembled on demand and cached once.
+				{s.siteName} keeps your files in your own Telegram chat and remembers where each one lives.
+				Nothing is shared unless you create a link.
 			</p>
-			<p class="mt-3 text-[11px] text-ink-3">
-				Node · SvelteKit · SQLite · 30-day sessions
+			<p class="mt-3 text-[11.5px] text-ink-2">
+				Private by default · sessions end after 30 days
 			</p>
 		</section>
 	</div>

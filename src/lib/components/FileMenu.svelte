@@ -90,7 +90,7 @@
 				<Link2 size={13} /> Share link
 			</button>
 			<button class="menu-item" role="menuitem" onclick={copyBothLinks}>
-				<Send size={13} /> Copy both links
+				<Send size={13} /> Copy links
 			</button>
 			{#if ['video', 'audio'].includes(fileCategory(file.mime, file.name)) || file.mime?.startsWith('image/')}
 				<a class="menu-item" role="menuitem" href={`/drive/watch/${file.id}`}>

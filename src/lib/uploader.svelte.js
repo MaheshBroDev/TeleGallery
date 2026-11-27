@@ -1,4 +1,5 @@
 import { toasts } from './toast.svelte.js';
+import { humanError } from './drive.svelte.js';
 
 let seq = 0;
 /** Raw File objects are kept outside reactive state (File instances shouldn't be proxied). */
@@ -67,7 +68,7 @@ class Uploader {
 				})
 			});
 			const init = await initRes.json();
-			if (!initRes.ok) throw new Error(init.error || 'Could not start upload');
+			if (!initRes.ok) throw new Error(humanError(initRes.status, init.error));
 
 			const { id: fileId, chunkSize } = init;
 			const total = Math.max(1, Math.ceil(item.size / chunkSize));
@@ -85,7 +86,7 @@ class Uploader {
 				body: JSON.stringify({ fileId })
 			});
 			const done = await finishRes.json();
-			if (!finishRes.ok) throw new Error(done.error || 'Could not finish upload');
+			if (!finishRes.ok) throw new Error(humanError(finishRes.status, done.error));
 
 			patch({ status: 'done', loaded: item.size, fileId, name: done.file?.name || item.name });
 			toasts.success(`${done.file?.name || item.name} uploaded`);
@@ -103,15 +104,15 @@ class Uploader {
 			xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded);
 			xhr.onload = () => {
 				if (xhr.status >= 200 && xhr.status < 300) return resolve();
-				let message = `Chunk ${index + 1} failed (${xhr.status})`;
+				let message = '';
 				try {
-					message = JSON.parse(xhr.responseText).error || message;
+					message = JSON.parse(xhr.responseText).error || '';
 				} catch {
-					/* keep default */
+					/* the response was not ours to read */
 				}
-				reject(new Error(message));
+				reject(new Error(humanError(xhr.status, message)));
 			};
-			xhr.onerror = () => reject(new Error('Network error while uploading'));
+			xhr.onerror = () => reject(new Error('The connection dropped. Try that file again.'));
 			xhr.send(blob);
 		});
 	}

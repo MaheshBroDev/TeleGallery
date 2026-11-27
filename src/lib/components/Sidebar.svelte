@@ -66,10 +66,10 @@
 		<div class="mt-7 rounded-[10px] bg-paper-3 px-3 py-3">
 			<div class="flex items-baseline justify-between">
 				<span class="display text-[1.25rem] leading-none text-ink num">{formatBytes(data.usage.bytes)}</span>
-				<span class="text-[11px] text-ink-3">used</span>
+				<span class="text-[11px] text-ink-2">kept</span>
 			</div>
-			<p class="mt-2 text-[11.5px] leading-relaxed text-ink-3">
-				{data.usage.files} files and {data.usage.folders} folders. There is no ceiling to show a bar against.
+			<p class="mt-2 text-[11.5px] leading-relaxed text-ink-2">
+				{data.usage.files} files and {data.usage.folders} folders in your own chat.
 			</p>
 		</div>
 	</nav>

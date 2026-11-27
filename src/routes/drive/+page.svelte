@@ -116,8 +116,7 @@
 				</div>
 				<h2 class="mt-5 font-display text-2xl text-ink">This folder is empty</h2>
 				<p class="mx-auto mt-2 max-w-[26rem] text-[13px] leading-6 text-ink-2">
-					Drag files anywhere on this page, or start with a folder. Uploads are chunked and written straight to
-					Telegram.
+					Drag files anywhere on this page, or start with a folder.
 				</p>
 				<div class="mt-6 flex flex-wrap justify-center gap-2">
 					<button class="btn btn-primary" onclick={pickFiles}><Upload size={13} /> Upload files</button>
@@ -128,8 +127,8 @@
 						<Link2 size={13} /> Add from a Telegram link
 					</button>
 				</div>
-				<p class="mt-6 text-[11px] text-ink-3">
-					Unlimited · private · chunked at 45 MB
+				<p class="mt-6 text-[11px] text-ink-2">
+					Private · yours to keep
 				</p>
 			</div>
 		{:else}

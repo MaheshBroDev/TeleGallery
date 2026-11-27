@@ -283,7 +283,7 @@
 					onclick={() =>
 						telegramLink
 							? copy(telegramLink, 'Telegram link')
-							: toasts.error('This file has no public Telegram link — add the bot as a channel admin first')}
+							: toasts.error('This file has no public link yet')}
 				>
 					<Send size={14} class={telegramLink ? '' : 'opacity-40'} />
 				</button>

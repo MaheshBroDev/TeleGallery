@@ -55,13 +55,28 @@ class DriveStore {
 
 export const drive = new DriveStore();
 
+const TECHNICAL = /(?:\bat\s+\S+\.js:\d+|\b(?:errno|ENOSPC|EACCES|EPERM|ECONN|ETIMEDOUT|SQLITE|TELEGRAM_|fetch failed|Failed to fetch|undefined|null)\b|\/api\/|\\n\s+at\s)/i;
+
+/** Turn any failure into a sentence a person can act on. */
+export function humanError(status, message) {
+	if (status === 401) return 'Your session ended. Sign in again.';
+	if (status === 403) return 'You do not have access to that.';
+	if (status === 404) return 'That item is no longer here.';
+	if (status === 408 || status === 504) return 'That took too long. Try again.';
+	if (status === 413) return 'That file is too large to add.';
+	if (status === 429) return 'Too many requests just now. Give it a moment.';
+	if (status >= 500) return 'Something went wrong on our side. Try again.';
+	if (message && typeof message === 'string' && message.length < 140 && !TECHNICAL.test(message)) return message;
+	return 'That did not work. Try again.';
+}
+
 export async function api(path, options = {}) {
 	const res = await fetch(path, {
 		...options,
 		headers: { 'content-type': 'application/json', ...(options.headers || {}) }
 	});
 	const data = await res.json().catch(() => ({}));
-	if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+	if (!res.ok) throw new Error(humanError(res.status, data.error));
 	return data;
 }
 

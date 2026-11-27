@@ -37,9 +37,8 @@
 			<header class="flex items-center justify-between gap-4 border-b border-rule px-4 py-2.5">
 				<div class="min-w-0">
 					<h3 class="truncate text-[13px] font-medium text-ink">{file.name}</h3>
-					<p class="mt-0.5 text-[11.5px] text-ink-3">
-						{formatBytes(file.size)} · {formatDate(file.createdAt)} ·
-						{file.storage === 'telegram' ? 'telegram' : 'local'}
+					<p class="mt-0.5 text-[11.5px] text-ink-2">
+						{formatBytes(file.size)} · {formatDate(file.createdAt)}
 					</p>
 				</div>
 				<div class="flex shrink-0 items-center gap-1">

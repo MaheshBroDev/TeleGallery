@@ -1,5 +1,5 @@
 <script>
-	import { drive } from '#lib/drive.svelte.js';
+	import { drive, humanError } from '#lib/drive.svelte.js';
 	import { toasts } from '#lib/toast.svelte.js';
 	import { invalidateAll } from '$app/navigation';
 	import { Link2, X, LoaderCircle, CheckCircle2 } from 'lucide-svelte';
@@ -41,7 +41,7 @@
 				body: JSON.stringify({ link: link.trim(), chatId })
 			});
 			const data = await res.json();
-			if (!res.ok) throw new Error(data.error || 'The import did not work');
+			if (!res.ok) throw new Error(humanError(res.status, data.error));
 			toasts.success(data.duplicate ? 'That post is already in your drive' : `${data.file.name} imported`);
 			importing = true;
 			await invalidateAll();
@@ -92,13 +92,13 @@
 					id="import-link"
 					class="input pl-8"
 					bind:value={link}
-					placeholder="https://t.me/yourchannel/123"
+					placeholder="https://t.me/…"
 					autocomplete="off"
 					spellcheck="false"
 				/>
 			</div>
 			<p class="mt-1.5 text-[11.5px] text-ink-3">
-				Works with channel posts (t.me/name/123) and private posts (t.me/c/1234…/123) that the bot can read.
+				Paste a link to any post you can open in Telegram.
 			</p>
 
 			{#if destinations.length > 1}
@@ -124,7 +124,7 @@
 
 			<div class="mt-6 flex items-center justify-between gap-3">
 				<p class="text-[11.5px] leading-relaxed text-ink-3">
-					Needs the bot to be a member or admin of the source chat.
+					If a post cannot be read, ask an admin of that chat to allow access.
 				</p>
 				<div class="flex shrink-0 gap-2">
 					<button type="button" class="btn btn-quiet" onclick={() => (drive.importOpen = false)}>Cancel</button>
