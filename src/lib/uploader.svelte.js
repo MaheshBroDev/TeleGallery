@@ -125,7 +125,7 @@ class Uploader {
 				} catch {
 					/* the response was not ours to read */
 				}
-				const retryable = xhr.status >= 500 || xhr.status === 408 || xhr.status === 429;
+				const retryable = xhr.status >= 500 || xhr.status === 408 || xhr.status === 429 || xhr.status === 499;
 				reject(Object.assign(new Error(humanError(xhr.status, message)), { retryable }));
 			};
 			xhr.onerror = () => reject(Object.assign(new Error('The connection dropped. Trying again.'), { retryable: true }));
