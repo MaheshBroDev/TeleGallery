@@ -1,0 +1,246 @@
+import { mtprotoConfig } from '../storage.js';
+import { TgError, humanAuthError } from './errors.js';
+import { kindOf } from './provider.js';
+
+const pending = new Map();
+
+async function libs() {
+	try {
+		const [{ TelegramClient, Api }, { StringSession }] = await Promise.all([
+			import('teleproto'),
+			import('teleproto/sessions/index.js')
+		]);
+		return { TelegramClient, Api, StringSession };
+	} catch {
+		throw new TgError('Telegram sign-in is not available in this build.', { status: 501 });
+	}
+}
+
+async function connect(sessionString = '') {
+	const { apiId, apiHash, missing } = mtprotoConfig();
+	if (missing.length) {
+		throw new TgError('Telegram sign-in needs the app credentials before it can start.', {
+			status: 501,
+			code: 'not_configured'
+		});
+	}
+	const { TelegramClient, StringSession } = await libs();
+	const client = new TelegramClient(new StringSession(sessionString), apiId, apiHash, {
+		connectionRetries: 3,
+		autoReconnect: false,
+		requestRetries: 2,
+		timeout: 20000
+	});
+	await client.connect();
+	return client;
+}
+
+function profileOf(user) {
+	const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || 'Telegram user';
+	return {
+		tgUserId: user?.id ? String(user.id) : null,
+		username: user?.username ?? null,
+		displayName: name
+	};
+}
+
+export async function startLogin({ phone }) {
+	const digits = String(phone || '').replace(/[\s()-]/g, '');
+	if (!/^\+\d{8,15}$/.test(digits)) {
+		throw new TgError('Enter your number with the country code, like +14155550123.');
+	}
+	const { apiId, apiHash } = mtprotoConfig();
+	const client = await connect();
+	try {
+		const sent = await client.sendCode({ apiId, apiHash }, digits);
+		return {
+			step: 'code',
+			state: { phone: digits, phoneCodeHash: sent.phoneCodeHash, isCodeViaApp: Boolean(sent.isCodeViaApp) }
+		};
+	} catch (error) {
+		throw new TgError(humanAuthError(error), { status: 400 });
+	} finally {
+		await client.disconnect().catch(() => {});
+	}
+}
+
+export async function submitCode({ state, code }) {
+	const { apiId, apiHash } = mtprotoConfig();
+	const client = await connect();
+	try {
+		const user = await client.signIn({
+			phoneNumber: state.phone,
+			phoneCodeHash: state.phoneCodeHash,
+			phoneCode: String(code || '').trim()
+		});
+		const session = client.session.save();
+		return { step: 'ready', state: {}, session, profile: profileOf(user) };
+	} catch (error) {
+		const raw = String(error?.errorMessage || error?.message || '');
+		if (/SESSION_PASSWORD_NEEDED/i.test(raw)) {
+			const passwordKey = `pw_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+			pending.set(passwordKey, { client, apiId, apiHash, state, at: Date.now() });
+			return { step: 'password', state: { ...state, passwordKey } };
+		}
+		await client.disconnect().catch(() => {});
+		throw new TgError(humanAuthError(error), { status: 400 });
+	}
+}
+
+export async function submitPassword({ state, password }) {
+	const entry = pending.get(state?.passwordKey);
+	if (!entry || Date.now() - entry.at > 10 * 60 * 1000) {
+		throw new TgError('That sign-in expired. Ask Telegram for a new code.', { status: 410 });
+	}
+	pending.delete(state.passwordKey);
+	try {
+		const user = await entry.client.signInWithPassword(
+			{ apiId: entry.apiId, apiHash: entry.apiHash },
+			{ password: String(password || '') }
+		);
+		const session = entry.client.session.save();
+		return { step: 'ready', state: {}, session, profile: profileOf(user) };
+	} catch (error) {
+		throw new TgError(humanAuthError(error), { status: 400 });
+	} finally {
+		await entry.client.disconnect().catch(() => {});
+	}
+}
+
+function chatKind(entity) {
+	if (entity?.className === 'Channel' || entity?.className === 'ChannelForbidden') {
+		return entity.megagroup ? 'group' : 'channel';
+	}
+	if (entity?.className === 'Chat' || entity?.className === 'ChatForbidden') return 'group';
+	if (entity?.className === 'User') return 'user';
+	return 'channel';
+}
+
+export async function listChats({ session, onProgress } = {}) {
+	const client = await connect(session);
+	try {
+		const dialogs = await client.getDialogs({ limit: 200 });
+		const out = [];
+		for (let i = 0; i < dialogs.length; i++) {
+			const dialog = dialogs[i];
+			const entity = dialog.entity;
+			if (!entity) continue;
+			const unavailable = Boolean(entity.left || entity.deactivated || entity.kicked);
+			out.push({
+				chatId: String(entity.id),
+				title: dialog.title || dialog.name || String(entity.id),
+				kind: chatKind(entity),
+				username: entity.username ?? null,
+				about: null,
+				mediaCount: null,
+				unavailable,
+				unavailableReason: unavailable
+					? entity.deactivated
+						? 'This account is no longer active.'
+						: 'You are no longer in this chat.'
+					: null,
+				lastMessageAt: dialog.message?.date ? new Date(dialog.message.date * 1000).toISOString() : null
+			});
+			onProgress?.({ processed: i + 1, total: dialogs.length });
+		}
+		return out;
+	} catch (error) {
+		throw new TgError(humanAuthError(error), { status: 400 });
+	} finally {
+		await client.disconnect().catch(() => {});
+	}
+}
+
+function mediaFilter(Api, filter) {
+	if (filter === 'image') return new Api.InputMessagesFilterPhotos();
+	if (filter === 'video') return new Api.InputMessagesFilterVideo();
+	if (filter === 'audio') return new Api.InputMessagesFilterMusic();
+	if (filter === 'document' || filter === 'archive') return new Api.InputMessagesFilterDocument();
+	return undefined;
+}
+
+function mediaOf(message, Api) {
+	const media = message?.media;
+	if (!media || media.className === 'MessageMediaWebPage' || media.className === 'MessageMediaEmpty') return null;
+	const doc = media.document;
+	const photo = media.photo;
+	const name =
+		doc?.attributes?.find((a) => a.className === 'DocumentAttributeFilename')?.fileName ||
+		(photo ? `photo-${message.id}.jpg` : `file-${message.id}`);
+	const mime = doc?.mimeType || (photo ? 'image/jpeg' : 'application/octet-stream');
+	const size = Number(doc?.size || 0);
+	const videoAttr = doc?.attributes?.find((a) => a.className === 'DocumentAttributeVideo');
+	const audioAttr = doc?.attributes?.find((a) => a.className === 'DocumentAttributeAudio');
+	return {
+		messageId: message.id,
+		kind: kindOf(mime, name),
+		name,
+		mime,
+		size,
+		duration: videoAttr?.duration ?? audioAttr?.duration ?? null,
+		width: videoAttr?.w ?? null,
+		height: videoAttr?.h ?? null,
+		postedAt: new Date((message.date || 0) * 1000).toISOString(),
+		available: true,
+		thumb: null
+	};
+}
+
+export async function listMedia({ session, chatId, filter = 'all', order = 'desc', offsetId = null, limit = 24 }) {
+	const { Api } = await libs();
+	const client = await connect(session);
+	try {
+		const peer = await client.getInputEntity(String(chatId));
+		const wantArchive = filter === 'archive';
+		const collected = [];
+		let cursor = offsetId ? Number(offsetId) : 0;
+		let exhausted = false;
+		for (let round = 0; round < 6 && collected.length < limit && !exhausted; round++) {
+			const messages = await client.getMessages(peer, {
+				limit: limit + 1,
+				offsetId: cursor || undefined,
+				filter: mediaFilter(Api, filter)
+			});
+			if (!messages.length) {
+				exhausted = true;
+				break;
+			}
+			for (const message of messages) {
+				const item = mediaOf(message, Api);
+				if (!item) continue;
+				if (wantArchive && item.kind !== 'archive') continue;
+				collected.push(item);
+			}
+			cursor = messages[messages.length - 1].id;
+			if (messages.length < limit + 1) exhausted = true;
+		}
+		const page = collected.slice(0, limit);
+		if (order === 'asc') page.reverse();
+		const last = page[page.length - 1];
+		return {
+			items: page,
+			nextCursor: !exhausted && last ? String(last.messageId) : null,
+			total: null
+		};
+	} catch (error) {
+		if (error instanceof TgError) throw error;
+		throw new TgError('That chat could not be read just now.', { status: 502 });
+	} finally {
+		await client.disconnect().catch(() => {});
+	}
+}
+
+export async function download({ session, chatId, messageId }) {
+	const client = await connect(session);
+	try {
+		const peer = await client.getInputEntity(String(chatId));
+		const messages = await client.getMessages(peer, { ids: Number(messageId) });
+		const message = messages?.[0];
+		if (!message?.media) throw new TgError('That file is no longer available.', { status: 409 });
+		const buffer = await client.downloadMedia(message, {});
+		if (!buffer) throw new TgError('That file could not be downloaded just now.', { status: 502 });
+		return { body: buffer };
+	} finally {
+		await client.disconnect().catch(() => {});
+	}
+}

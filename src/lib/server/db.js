@@ -136,3 +136,67 @@ db.exec(`CREATE TABLE IF NOT EXISTS share_requests (
     created_at TEXT NOT NULL,
     PRIMARY KEY (share_id, user_id)
 );`);
+db.exec(`
+CREATE TABLE IF NOT EXISTS tg_accounts (
+	user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	provider TEXT NOT NULL,
+	session_sealed TEXT,
+	phone TEXT,
+	tg_user_id TEXT,
+	username TEXT,
+	display_name TEXT,
+	status TEXT NOT NULL DEFAULT 'pending',
+	last_error TEXT,
+	fetched_at TEXT,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tg_chats (
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	chat_id TEXT NOT NULL,
+	title TEXT NOT NULL,
+	kind TEXT NOT NULL,
+	username TEXT,
+	about TEXT,
+	media_count INTEGER NOT NULL DEFAULT 0,
+	unavailable INTEGER NOT NULL DEFAULT 0,
+	unavailable_reason TEXT,
+	last_message_at TEXT,
+	fetched_at TEXT NOT NULL,
+	PRIMARY KEY (user_id, chat_id)
+);
+
+CREATE TABLE IF NOT EXISTS tg_media (
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	chat_id TEXT NOT NULL,
+	message_id INTEGER NOT NULL,
+	kind TEXT NOT NULL,
+	name TEXT,
+	mime TEXT,
+	size INTEGER NOT NULL DEFAULT 0,
+	duration INTEGER,
+	width INTEGER,
+	height INTEGER,
+	posted_at TEXT NOT NULL,
+	available INTEGER NOT NULL DEFAULT 1,
+	favorite INTEGER NOT NULL DEFAULT 0,
+	important INTEGER NOT NULL DEFAULT 0,
+	thumb TEXT,
+	PRIMARY KEY (user_id, chat_id, message_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tg_media_page ON tg_media(user_id, chat_id, posted_at DESC, message_id DESC);
+CREATE INDEX IF NOT EXISTS idx_tg_media_kind ON tg_media(user_id, chat_id, kind, posted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_tg_media_saved ON tg_media(user_id, favorite, posted_at DESC);
+
+CREATE TABLE IF NOT EXISTS tg_logins (
+	id TEXT PRIMARY KEY,
+	user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+	provider TEXT NOT NULL,
+	phone TEXT NOT NULL,
+	step TEXT NOT NULL,
+	state TEXT,
+	created_at TEXT NOT NULL,
+	expires_at TEXT NOT NULL
+);
+`);
