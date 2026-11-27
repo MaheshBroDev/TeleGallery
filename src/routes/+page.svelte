@@ -30,7 +30,7 @@
 				</p>
 
 				<a
-					href="/login"
+					href="/connect"
 					class="cta group mt-9 flex h-14 w-full max-w-[20rem] items-center justify-between rounded-full pl-6 pr-2 text-[15px] font-medium transition-transform duration-150 active:scale-[0.99]"
 				>
 					<span>Continue with Telegram</span>
