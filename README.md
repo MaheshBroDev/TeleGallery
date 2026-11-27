@@ -13,7 +13,7 @@ Landing page  →  Login with Telegram  →  File manager  →  Files live in Te
 | | |
 |---|---|
 | **Telegram login** | Official Telegram Login Widget, verified with HMAC-SHA256 against the bot token (replay-protected with `auth_date`). |
-| **Unlimited storage** | Every upload is split into 45 MB chunks and stored as a Telegram document in your private storage chat. Nothing is kept on the server. |
+| **Unlimited storage** | Every upload is split into 8 MB parts and stored as a Telegram document in your private storage chat. Nothing is kept on the server. |
 | **Streamed downloads** | Files are reassembled on the fly with `Range` support, so video/audio seek and large downloads stream. |
 | **Full file manager** | Folders, breadcrumbs, rename, move, star, trash, restore, delete forever, global search, grid + list views. |
 | **Preview** | Images, video, audio and PDFs preview inline. |
@@ -127,7 +127,7 @@ node server.js            # PORT / HOST and .env are respected
 4. **Set a session secret** — `SESSION_SECRET=$(openssl rand -hex 32)`.
 5. Restart. The login page now renders the real Telegram widget and the status banner in **Settings** confirms the connection.
 
-> **Size limits.** The public Bot API accepts uploads up to 50 MB and allows downloads up to 20 MB. TeleDrive splits uploads into 45 MB chunks (`TELEGRAM_CHUNK_SIZE`) so uploads work out of the box, but to store and retrieve *large* files you should run [Telegram's local Bot API server](https://github.com/tdlib/telegram-bot-api) and point `TELEGRAM_API_BASE` at it — that raises the limits to 2 GB per chunk with no download cap.
+> **Size limits.** The public Bot API accepts uploads up to 50 MB and allows downloads up to 20 MB. TeleDrive splits uploads into 8 MB parts (`TELEGRAM_CHUNK_SIZE`) so a part finishes inside an edge proxy's 60s timeout and uploads work out of the box, but to store and retrieve *large* files you should run [Telegram's local Bot API server](https://github.com/tdlib/telegram-bot-api) and point `TELEGRAM_API_BASE` at it — that raises the limits to 2 GB per chunk with no download cap.
 
 ## Configuration
 
@@ -142,7 +142,7 @@ node server.js            # PORT / HOST and .env are respected
 | `DATA_DIR` | `data` | SQLite database + local blob cache. |
 | `ALLOW_DEMO_LOGIN` | `true` | Show the demo sign-in button. Set to `false` when going live. |
 | `MAX_FILE_SIZE` | 4 GiB | Largest accepted upload. |
-| `TELEGRAM_CHUNK_SIZE` | 45 MB | Chunk size for Telegram documents. |
+| `TELEGRAM_CHUNK_SIZE` | 8 MB | Part size for Telegram documents; keep one part inside your proxy's read timeout. |
 
 ## Design system
 

@@ -51,7 +51,7 @@ export const ALLOW_DEMO_LOGIN = (process.env.ALLOW_DEMO_LOGIN ?? 'true') !== 'fa
 export const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE || 4 * 1024 * 1024 * 1024);
 // 16 MB keeps one chunk inside a typical 60s proxy timeout on a slow uplink. The
 // Bot API accepts up to 50 MB, but a chunk that outlives the proxy is a lost upload.
-export const CHUNK_SIZE = Number(process.env.TELEGRAM_CHUNK_SIZE || 16 * 1024 * 1024);
+export const CHUNK_SIZE = Number(process.env.TELEGRAM_CHUNK_SIZE || 8 * 1024 * 1024);
 export const SITE_NAME = process.env.SITE_NAME || 'TeleDrive';
 export const SESSION_DAYS = 30;
 

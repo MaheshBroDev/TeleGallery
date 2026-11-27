@@ -68,7 +68,7 @@ When it is built, the sessions need:
 | Knob | Default | Effect |
 |---|---|---|
 | `TELEGRAM_CONCURRENCY` | 8 | parallel Bot API calls; raise for a local Bot API server, not for api.telegram.org |
-| `TELEGRAM_CHUNK_SIZE` | 16 MB | smaller parts mean more messages but survive a slow uplink and a proxy timeout |
+| `TELEGRAM_CHUNK_SIZE` | 8 MB | one part must finish inside the edge's 60s read timeout; 8 MB clears it down to about 1 Mbit/s |
 | `BODY_SIZE_LIMIT` | 50M (image) | must clear one chunk |
 | `STORAGE_MODE` | telegram if a token exists | selects backend |
 | `MAX_FILE_SIZE` | 4 GiB | enforced at init, at finish and per chunk |
@@ -80,7 +80,7 @@ A 45 MB part uploaded over a 6 Mbit/s uplink took about a minute, and the edge p
 while the body was abandoned), which confirms the streaming path, and it also proves the part size
 is a deployment constraint, not a storage one. Two changes follow:
 
-- the default part is 16 MB, which clears a 60s proxy timeout down to about 2 Mbit/s;
+- the default part is 8 MB, which clears a 60s proxy timeout down to about 1 Mbit/s. Raising it is safe only when the edge read timeout is raised with it, and that is a panel-wide Traefik change, not an app setting;
 - a part is now idempotent (re-sending an index replaces it) and the client retries a 5xx or a
   dropped connection twice, so a transient edge timeout no longer loses the whole file.
 
