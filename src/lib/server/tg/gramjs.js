@@ -53,6 +53,12 @@ async function connect(sessionString = '') {
 	return client;
 }
 
+/** Telegram's own word for a refusal, carried to the API as a machine-facing code. */
+function telegramCode(error) {
+	const raw = String(error?.errorMessage || '');
+	return /^[A-Z_]+$/.test(raw) ? raw : null;
+}
+
 function profileOf(user) {
 	const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || 'Telegram user';
 	return {
@@ -79,7 +85,7 @@ export async function startLogin({ phone }) {
 		return { step: 'code', state: { ...state, loginKey: hold(client, { apiId, apiHash, state }) } };
 	} catch (error) {
 		await client.disconnect().catch(() => {});
-		throw new TgError(humanAuthError(error), { status: 400 });
+		throw new TgError(humanAuthError(error), { status: 400, code: telegramCode(error) });
 	}
 }
 
@@ -95,11 +101,15 @@ export async function submitCode({ state, code }) {
 	}
 	const { client } = entry;
 	try {
-		const user = await client.signIn({
-			phoneNumber: entry.state.phone,
-			phoneCodeHash: entry.state.phoneCodeHash,
-			phoneCode: String(code || '').trim()
-		});
+		const { Api } = await libs();
+		const auth = await client.invoke(
+			new Api.auth.SignIn({
+				phoneNumber: entry.state.phone,
+				phoneCodeHash: entry.state.phoneCodeHash,
+				phoneCode: String(code || '').trim()
+			})
+		);
+		const user = auth?.user;
 		const session = client.session.save();
 		pending.delete(key);
 		await client.disconnect().catch(() => {});
@@ -113,7 +123,7 @@ export async function submitCode({ state, code }) {
 		pending.delete(key);
 		await client.disconnect().catch(() => {});
 		console.error('[tg] sign-in failed:', raw || error);
-		throw new TgError(humanAuthError(error), { status: 400 });
+		throw new TgError(humanAuthError(error), { status: 400, code: telegramCode(error) });
 	}
 }
 
@@ -126,12 +136,17 @@ export async function submitPassword({ state, password }) {
 	try {
 		const user = await entry.client.signInWithPassword(
 			{ apiId: entry.apiId, apiHash: entry.apiHash },
-			{ password: String(password || '') }
+			{
+				password: async () => String(password || ''),
+				onError: async (err) => {
+					throw err;
+				}
+			}
 		);
 		const session = entry.client.session.save();
 		return { step: 'ready', state: {}, session, profile: profileOf(user) };
 	} catch (error) {
-		throw new TgError(humanAuthError(error), { status: 400 });
+		throw new TgError(humanAuthError(error), { status: 400, code: telegramCode(error) });
 	} finally {
 		await entry.client.disconnect().catch(() => {});
 	}
