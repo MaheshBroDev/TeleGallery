@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, nowIso } from './db.js';
 import { BLOB_DIR } from './config.js';
+import { deleteMessages } from './telegram.js';
 
 export function newId() {
 	return crypto.randomBytes(12).toString('hex');
@@ -243,6 +244,7 @@ export function purgeFile(userId, fileId) {
 	const ids = [fileId, ...descendants(userId, fileId)];
 	for (const id of ids) {
 		const parts = partsOf(id);
+		const byChat = new Map();
 		for (const part of parts) {
 			if (part.blob_path) {
 				try {
@@ -251,6 +253,16 @@ export function purgeFile(userId, fileId) {
 					/* already gone */
 				}
 			}
+			if (part.tg_chat_id && part.tg_message_id) {
+				const list = byChat.get(part.tg_chat_id) || [];
+				list.push(part.tg_message_id);
+				byChat.set(part.tg_chat_id, list);
+			}
+		}
+		for (const [chatId, messageIds] of byChat) {
+			deleteMessages(chatId, messageIds).catch((error) => {
+				console.error('[drive] could not remove stored parts:', error?.message || error);
+			});
 		}
 		db.prepare('DELETE FROM files WHERE id = ? AND user_id = ?').run(id, userId);
 	}
