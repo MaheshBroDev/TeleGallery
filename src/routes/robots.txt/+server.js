@@ -4,6 +4,7 @@ export function GET({ url }) {
 		'User-agent: *',
 		'Allow: /$',
 		'Allow: /privacy',
+		'Allow: /terms',
 		'Allow: /login',
 		'Disallow: /connect',
 		'Disallow: /chats',

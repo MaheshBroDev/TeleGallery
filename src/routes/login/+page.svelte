@@ -141,6 +141,7 @@
 		<span>{data.siteName}</span>
 		<span class="flex items-center gap-3">
 			<a href="/privacy" class="hover:text-ink">Privacy</a>
+			<a href="/terms" class="hover:text-ink">Terms</a>
 			<span>Private access</span>
 		</span>
 	</footer>
