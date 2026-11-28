@@ -15,7 +15,9 @@
 
 	const messages = {
 		invalid_signature: 'That sign-in could not be verified. Try again.',
-		telegram_not_configured: 'Sign-in is not available right now. Ask the person who invited you.'
+		telegram_not_configured: 'Sign-in is not available right now. Ask the person who invited you.',
+		suspended:
+			'This account is suspended, so it cannot sign in. If you think that is a mistake, contact the person who runs this drive.'
 	};
 
 	const rooms = [
@@ -39,6 +41,7 @@
 
 <svelte:head>
 	<title>Sign in · {data.siteName}</title>
+	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
 <div class="flex min-h-[100dvh] flex-col bg-paper">
@@ -125,7 +128,7 @@
 							<span class="h-1.5 w-1.5 rounded-full bg-[var(--vault-accent)]"></span>
 						</span>
 						<Lock size={14} strokeWidth={1.8} class="vault-accent" />
-						<span class="text-[14px]">Only you</span>
+						<span class="text-[14px]">No ads or trackers</span>
 					</div>
 				</div>
 			</div>
@@ -136,6 +139,9 @@
 		class="mx-auto flex w-full max-w-[78rem] shrink-0 items-center justify-between px-6 py-6 text-[11.5px] text-ink-2 sm:px-10"
 	>
 		<span>{data.siteName}</span>
-		<span>Private access</span>
+		<span class="flex items-center gap-3">
+			<a href="/privacy" class="hover:text-ink">Privacy</a>
+			<span>Private access</span>
+		</span>
 	</footer>
 </div>
