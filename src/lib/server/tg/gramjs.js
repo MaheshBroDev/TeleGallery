@@ -4,6 +4,24 @@ import { kindOf } from './provider.js';
 
 const pending = new Map();
 
+/**
+ * A login keeps its client open: Telegram binds phone_code_hash to the auth key that
+ * requested it, so signing in on a fresh connection is rejected. Holds one socket per
+ * half-finished login, dropped after ten minutes. In-memory, so one replica only.
+ */
+function hold(client, details) {
+	const key = `si_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+	pending.set(key, { ...details, client, at: Date.now() });
+	const abandon = setTimeout(() => {
+		const entry = pending.get(key);
+		if (!entry) return;
+		pending.delete(key);
+		entry.client.disconnect().catch(() => {});
+	}, 10 * 60 * 1000);
+	abandon.unref?.();
+	return key;
+}
+
 async function libs() {
 	try {
 		const [{ TelegramClient, Api }, { StringSession }] = await Promise.all([
@@ -53,43 +71,48 @@ export async function startLogin({ phone }) {
 	const client = await connect();
 	try {
 		const sent = await client.sendCode({ apiId, apiHash }, digits);
-		return {
-			step: 'code',
-			state: { phone: digits, phoneCodeHash: sent.phoneCodeHash, isCodeViaApp: Boolean(sent.isCodeViaApp) }
+		const state = {
+			phone: digits,
+			phoneCodeHash: sent.phoneCodeHash,
+			isCodeViaApp: Boolean(sent.isCodeViaApp)
 		};
+		return { step: 'code', state: { ...state, loginKey: hold(client, { apiId, apiHash, state }) } };
 	} catch (error) {
-		throw new TgError(humanAuthError(error), { status: 400 });
-	} finally {
 		await client.disconnect().catch(() => {});
+		throw new TgError(humanAuthError(error), { status: 400 });
 	}
 }
 
 export async function submitCode({ state, code }) {
-	const { apiId, apiHash } = mtprotoConfig();
-	const client = await connect();
+	const key = state?.loginKey;
+	const entry = key ? pending.get(key) : null;
+	if (!entry || Date.now() - entry.at > 10 * 60 * 1000) {
+		if (entry) {
+			pending.delete(key);
+			entry.client.disconnect().catch(() => {});
+		}
+		throw new TgError('That sign-in expired. Ask Telegram for a new code.', { status: 410 });
+	}
+	const { client } = entry;
 	try {
 		const user = await client.signIn({
-			phoneNumber: state.phone,
-			phoneCodeHash: state.phoneCodeHash,
+			phoneNumber: entry.state.phone,
+			phoneCodeHash: entry.state.phoneCodeHash,
 			phoneCode: String(code || '').trim()
 		});
 		const session = client.session.save();
+		pending.delete(key);
+		await client.disconnect().catch(() => {});
 		return { step: 'ready', state: {}, session, profile: profileOf(user) };
 	} catch (error) {
 		const raw = String(error?.errorMessage || error?.message || '');
 		if (/SESSION_PASSWORD_NEEDED/i.test(raw)) {
-			const passwordKey = `pw_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-			pending.set(passwordKey, { client, apiId, apiHash, state, at: Date.now() });
-			const abandon = setTimeout(() => {
-				const entry = pending.get(passwordKey);
-				if (!entry) return;
-				pending.delete(passwordKey);
-				entry.client.disconnect().catch(() => {});
-			}, 10 * 60 * 1000);
-			abandon.unref?.();
-			return { step: 'password', state: { ...state, passwordKey } };
+			pending.delete(key);
+			return { step: 'password', state: { ...entry.state, passwordKey: hold(client, entry) } };
 		}
+		pending.delete(key);
 		await client.disconnect().catch(() => {});
+		console.error('[tg] sign-in failed:', raw || error);
 		throw new TgError(humanAuthError(error), { status: 400 });
 	}
 }
