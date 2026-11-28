@@ -152,6 +152,19 @@ export async function submitPassword({ state, password }) {
 	}
 }
 
+/**
+ * Telegram only accepts a bare chat id when the client already knows the peer's access
+ * hash, and a fresh session knows nothing. Dialogs carry every hash the account can see.
+ */
+async function peerFor(client, chatId) {
+	try {
+		return await client.getInputEntity(String(chatId));
+	} catch {
+		await client.getDialogs({ limit: 200 });
+		return client.getInputEntity(String(chatId));
+	}
+}
+
 function chatKind(entity) {
 	if (entity?.className === 'Channel' || entity?.className === 'ChannelForbidden') {
 		return entity.megagroup ? 'group' : 'channel';
@@ -235,7 +248,7 @@ export async function listMedia({ session, chatId, filter = 'all', order = 'desc
 	const { Api } = await libs();
 	const client = await connect(session);
 	try {
-		const peer = await client.getInputEntity(String(chatId));
+		const peer = await peerFor(client, chatId);
 		const wantArchive = filter === 'archive';
 		const collected = [];
 		let cursor = offsetId ? Number(offsetId) : 0;
@@ -278,7 +291,7 @@ export async function listMedia({ session, chatId, filter = 'all', order = 'desc
 export async function download({ session, chatId, messageId }) {
 	const client = await connect(session);
 	try {
-		const peer = await client.getInputEntity(String(chatId));
+		const peer = await peerFor(client, chatId);
 		const messages = await client.getMessages(peer, { ids: Number(messageId) });
 		const message = messages?.[0];
 		if (!message?.media) throw new TgError('That file is no longer available.', { status: 409 });
