@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { TgError } from './errors.js';
+import { BLOB_DIR } from '../config.js';
 
 const DEMO_CODE = '12345';
 const DEMO_PASSWORD = 'demo1234';
@@ -258,16 +262,79 @@ export async function listMedia({ chatId, filter = 'all', order = 'desc', offset
 	const page = start < 0 ? [] : ordered.slice(start, start + limit);
 	const more = start >= 0 && ordered.length > start + page.length;
 	const last = page[page.length - 1];
+	const honest =
+		process.env.SIMULATED_MEDIA === '1'
+			? page.map((item) => {
+					try {
+						return { ...item, size: fs.statSync(fixtureFile(item.kind)).size, hasThumb: item.kind !== 'document' && item.kind !== 'archive' };
+					} catch {
+						return item;
+					}
+				})
+			: page;
 	return {
-		items: page,
+		items: honest,
 		nextCursor: more && last ? `${last.postedAt}~${last.messageId}` : null,
 		total: filtered.length
 	};
 }
 
-export async function download() {
-	throw new TgError('Downloads open once your own Telegram account is connected.', {
-		status: 501,
-		code: 'not_available'
-	});
+export async function download({ chatId, messageId } = {}) {
+	const item = findItem(chatId, messageId);
+	return { body: fixtureBytes(item.kind) };
+}
+
+function findItem(chatId, messageId) {
+	const chat = CHATS.find((c) => c.chatId === String(chatId));
+	const item = chat ? itemsFor(chat).find((entry) => entry.messageId === Number(messageId)) : null;
+	if (!item) throw new TgError('That file is not in your library any more.', { status: 404 });
+	return item;
+}
+
+function fixtureFile(kind) {
+	if (process.env.SIMULATED_MEDIA !== '1') {
+		throw new TgError('Downloads open once your own Telegram account is connected.', {
+			status: 501,
+			code: 'not_available'
+		});
+	}
+	const dir = path.join(BLOB_DIR, 'fixtures');
+	const name = kind === 'video' ? 'clip.mp4' : kind === 'audio' ? 'tone.m4a' : 'still.jpg';
+	const file = path.join(dir, name);
+	try {
+		if (fs.statSync(file).size > 0) return file;
+	} catch {
+		fs.mkdirSync(dir, { recursive: true });
+	}
+	const args =
+		kind === 'video'
+			? ['-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25:duration=4', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file]
+			: kind === 'audio'
+				? ['-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-c:a', 'aac', file]
+				: ['-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:duration=1', '-frames:v', '1', file];
+	const run = spawnSync('ffmpeg', args, { timeout: 60000 });
+	if (run.status !== 0) {
+		throw new TgError('The local test fixture could not be generated.', { status: 501, code: 'no_fixture' });
+	}
+	return file;
+}
+
+function fixtureBytes(kind) {
+	return fs.readFileSync(fixtureFile(kind));
+}
+
+export async function thumb({ chatId, messageId }) {
+	const item = findItem(chatId, messageId);
+	return { body: fixtureBytes(item.kind === 'image' ? 'image' : 'image'), mime: 'image/jpeg' };
+}
+
+export async function* stream({ chatId, messageId, offset = 0, limit }) {
+	const item = findItem(chatId, messageId);
+	const bytes = fixtureBytes(item.kind);
+	const start = Math.max(0, Number(offset) || 0);
+	const end = limit ? Math.min(bytes.length, start + Number(limit)) : bytes.length;
+	const chunk = 65536;
+	for (let at = start; at < end; at += chunk) {
+		yield bytes.subarray(at, Math.min(end, at + chunk));
+	}
 }

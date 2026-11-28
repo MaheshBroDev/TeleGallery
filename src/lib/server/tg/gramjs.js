@@ -1,6 +1,7 @@
 import { mtprotoConfig } from '../storage.js';
 import { TgError, humanAuthError } from './errors.js';
 import { kindOf } from './provider.js';
+import { acquire, release, withClient, libs } from './client.js';
 
 const pending = new Map();
 
@@ -22,17 +23,6 @@ function hold(client, details) {
 	return key;
 }
 
-async function libs() {
-	try {
-		const [{ TelegramClient, Api }, { StringSession }] = await Promise.all([
-			import('teleproto'),
-			import('teleproto/sessions/index.js')
-		]);
-		return { TelegramClient, Api, StringSession };
-	} catch {
-		throw new TgError('Telegram sign-in is not available in this build.', { status: 501 });
-	}
-}
 
 async function connect(sessionString = '') {
 	const { apiId, apiHash, missing } = mtprotoConfig();
@@ -52,7 +42,6 @@ async function connect(sessionString = '') {
 	await client.connect();
 	return client;
 }
-
 /** Telegram's own word for a refusal, carried to the API as a machine-facing code. */
 function telegramCode(error) {
 	const raw = String(error?.errorMessage || '');
@@ -156,13 +145,25 @@ export async function submitPassword({ state, password }) {
  * Telegram only accepts a bare chat id when the client already knows the peer's access
  * hash, and a fresh session knows nothing. Dialogs carry every hash the account can see.
  */
+const peers = new WeakMap();
+
 async function peerFor(client, chatId) {
+	const id = String(chatId);
+	let cached = peers.get(client);
+	if (!cached) {
+		cached = new Map();
+		peers.set(client, cached);
+	}
+	if (cached.has(id)) return cached.get(id);
+	let peer;
 	try {
-		return await client.getInputEntity(String(chatId));
+		peer = await client.getInputEntity(id);
 	} catch {
 		await client.getDialogs({ limit: 200 });
-		return client.getInputEntity(String(chatId));
+		peer = await client.getInputEntity(id);
 	}
+	if (peer) cached.set(id, peer);
+	return peer;
 }
 
 function chatKind(entity) {
@@ -175,7 +176,7 @@ function chatKind(entity) {
 }
 
 export async function listChats({ session, onProgress } = {}) {
-	const client = await connect(session);
+	const client = await acquire(session);
 	try {
 		const dialogs = await client.getDialogs({ limit: 200 });
 		const out = [];
@@ -205,7 +206,7 @@ export async function listChats({ session, onProgress } = {}) {
 	} catch (error) {
 		throw new TgError(humanAuthError(error), { status: 400 });
 	} finally {
-		await client.disconnect().catch(() => {});
+		release(client);
 	}
 }
 
@@ -240,13 +241,13 @@ function mediaOf(message, Api) {
 		height: videoAttr?.h ?? null,
 		postedAt: new Date((message.date || 0) * 1000).toISOString(),
 		available: true,
-		thumb: null
+		hasThumb: Boolean(doc?.thumbs?.length || photo?.sizes?.length)
 	};
 }
 
 export async function listMedia({ session, chatId, filter = 'all', order = 'desc', offsetId = null, limit = 24 }) {
 	const { Api } = await libs();
-	const client = await connect(session);
+	const client = await acquire(session);
 	try {
 		const peer = await peerFor(client, chatId);
 		const wantArchive = filter === 'archive';
@@ -284,12 +285,52 @@ export async function listMedia({ session, chatId, filter = 'all', order = 'desc
 		if (error instanceof TgError) throw error;
 		throw new TgError('That chat could not be read just now.', { status: 502 });
 	} finally {
-		await client.disconnect().catch(() => {});
+		release(client);
+	}
+}
+
+function pickThumb(media) {
+	const sizes = [...(media?.document?.thumbs || []), ...(media?.photo?.sizes || [])];
+	const measured = sizes.filter((s) => Number(s?.w) > 0 && Number(s?.h) > 0);
+	if (!measured.length) return sizes[0] || null;
+	const small = measured.filter((s) => Math.max(s.w, s.h) <= 320);
+	const candidates = small.length ? small : measured;
+	return candidates.sort((a, b) => b.w * b.h - a.w * a.h)[0];
+}
+
+export async function thumb({ session, chatId, messageId }) {
+	const client = await acquire(session);
+	try {
+		const peer = await peerFor(client, chatId);
+		const messages = await client.getMessages(peer, { ids: Number(messageId) });
+		const message = messages?.[0];
+		const size = pickThumb(message?.media);
+		if (!size) throw new TgError('That file has no preview.', { status: 404, code: 'no_thumb' });
+		const buffer = await client.downloadMedia(message, { thumb: size });
+		if (!buffer?.length) throw new TgError('That preview could not be loaded.', { status: 502 });
+		return { body: Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer), mime: 'image/jpeg' };
+	} finally {
+		release(client);
+	}
+}
+
+export async function* stream({ session, chatId, messageId, offset = 0, limit }) {
+	const client = await acquire(session);
+	try {
+		const peer = await peerFor(client, chatId);
+		const messages = await client.getMessages(peer, { ids: Number(messageId) });
+		const message = messages?.[0];
+		if (!message?.media) throw new TgError('That file is no longer available.', { status: 409 });
+		for await (const chunk of client.iterDownload(message, { offset, limit, requestSize: 262144 })) {
+			yield Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+		}
+	} finally {
+		release(client);
 	}
 }
 
 export async function download({ session, chatId, messageId }) {
-	const client = await connect(session);
+	const client = await acquire(session);
 	try {
 		const peer = await peerFor(client, chatId);
 		const messages = await client.getMessages(peer, { ids: Number(messageId) });
@@ -299,6 +340,6 @@ export async function download({ session, chatId, messageId }) {
 		if (!buffer) throw new TgError('That file could not be downloaded just now.', { status: 502 });
 		return { body: buffer };
 	} finally {
-		await client.disconnect().catch(() => {});
+		release(client);
 	}
 }
