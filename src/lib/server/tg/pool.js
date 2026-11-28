@@ -65,7 +65,6 @@ export function createPool({ open, idleMs = 5 * 60 * 1000, max = 24, now = Date.
 		acquire,
 		release,
 		withClient,
-		size: () => entries.size,
-		stats: () => ({ size: entries.size, opened, closed })
+		size: () => entries.size
 	};
 }

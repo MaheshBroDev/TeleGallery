@@ -1,7 +1,7 @@
 import { mtprotoConfig } from '../storage.js';
 import { TgError, humanAuthError } from './errors.js';
 import { kindOf } from './provider.js';
-import { acquire, release, withClient, libs } from './client.js';
+import { acquire, release, libs } from './client.js';
 
 const pending = new Map();
 

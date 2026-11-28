@@ -38,4 +38,3 @@ const pool = createPool({ open });
 export const acquire = pool.acquire;
 export const release = pool.release;
 export const withClient = pool.withClient;
-export const poolStats = pool.stats;
