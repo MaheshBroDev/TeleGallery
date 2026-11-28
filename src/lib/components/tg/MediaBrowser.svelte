@@ -1,5 +1,6 @@
 <script>
 	import MediaTile from './MediaTile.svelte';
+	import MediaViewer from './MediaViewer.svelte';
 	import { LoaderCircle } from 'lucide-svelte';
 
 	let { endpoint, initialItems = [], initialCursor = null, chatTitles = null, removeOnUnsave = false } = $props();
@@ -11,6 +12,7 @@
 	let hidden = $state(new Set());
 	let loading = $state(false);
 	let error = $state(null);
+	let openItem = $state(null);
 
 	const key = (item) => item.chatId + ':' + item.messageId;
 	const cursor = $derived(nextCursor === undefined ? initialCursor : nextCursor);
@@ -62,7 +64,7 @@
 {#if items.length}
 	<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
 		{#each items as item (key(item))}
-			<MediaTile {item} onToggle={toggle} chatTitle={chatTitles ? (chatTitles[item.chatId] ?? null) : null} />
+			<MediaTile {item} onToggle={toggle} onOpen={(picked) => (openItem = picked)} chatTitle={chatTitles ? (chatTitles[item.chatId] ?? null) : null} />
 		{/each}
 	</div>
 
@@ -87,4 +89,8 @@
 		<p class="text-[14px] text-ink">{error ? 'That did not load' : 'Nothing of this kind here yet.'}</p>
 		<p class="mt-1 text-[11.5px] text-ink-2">{error ?? 'Try another type, or switch back to everything.'}</p>
 	</div>
+{/if}
+
+{#if openItem}
+	<MediaViewer item={openItem} onClose={() => (openItem = null)} />
 {/if}
