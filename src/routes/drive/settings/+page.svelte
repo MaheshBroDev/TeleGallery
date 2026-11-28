@@ -85,7 +85,7 @@ import { invalidateAll } from '$app/navigation';
 		<!-- account -->
 		<section class="border-t border-rule pt-4">
 			<div class="flex items-center justify-between">
-				<span class="text-[11.5px] font-medium text-ink-3">01 — Account</span>
+				<span class="text-[11.5px] font-medium text-ink-2">01 — Account</span>
 				<button class="btn btn-quiet text-[11px]" onclick={logout}><LogOut size={12} /> Log out</button>
 			</div>
 			<div class="mt-4 flex items-center gap-4">
@@ -98,7 +98,7 @@ import { invalidateAll } from '$app/navigation';
 				{/if}
 				<div class="min-w-0">
 					<p class="truncate font-display text-2xl leading-tight text-ink">{name}</p>
-					<p class="text-[11.5px] text-ink-3 mt-1">
+					<p class="text-[11.5px] text-ink-2 mt-1">
 						{user.username ? '@' + user.username : user.isDemo ? 'demo account' : 'telegram account'}
 					</p>
 				</div>
@@ -107,11 +107,11 @@ import { invalidateAll } from '$app/navigation';
 
         <section class="mt-8 border-t border-rule pt-4">
             <h2 class="font-display text-lg">Accounts on this browser</h2>
-            <p class="text-xs text-ink-3 mt-1">Each account has its own separate drive. Sessions can expire or be revoked.</p>
+            <p class="text-xs text-ink-2 mt-1">Each account has its own separate drive. Sessions can expire or be revoked.</p>
             {#each data.accounts as account (account.user.id)}
                 <div class="flex items-center gap-3 border-b border-rule py-3 text-sm">
                     <span class="flex-1">{account.user.firstName || account.user.username || 'Account'} {account.user.username ? `(@${account.user.username})` : ''}</span>
-                    {#if account.current}<span class="text-ink-3">Current</span>{:else}<button class="btn btn-ghost" onclick={() => switchAccount(account.user.id)}>Switch</button>{/if}
+                    {#if account.current}<span class="text-ink-2">Current</span>{:else}<button class="btn btn-ghost" onclick={() => switchAccount(account.user.id)}>Switch</button>{/if}
                 </div>
             {/each}
             <a class="btn btn-ghost mt-3" href="/login?add=1">Add another account</a>
@@ -120,7 +120,7 @@ import { invalidateAll } from '$app/navigation';
 		<!-- sessions -->
 		<section class="mt-10 border-t border-rule pt-4">
 			<div class="flex items-center justify-between">
-				<span class="text-[11.5px] font-medium text-ink-3">02 — Active sessions</span>
+				<span class="text-[11.5px] font-medium text-ink-2">02 — Active sessions</span>
 				{#if sessions.filter((s) => !s.current).length}
 					<button class="btn btn-quiet text-[11px]" onclick={revokeAll} disabled={busySession === 'all'}>
 						Sign out other devices
@@ -131,7 +131,7 @@ import { invalidateAll } from '$app/navigation';
 			<div class="mt-3 border-t border-rule">
 				{#each sessions as session (session.id)}
 					<div class="flex items-center gap-3 border-b border-rule py-2.5">
-						<span class="text-ink-3">
+						<span class="text-ink-2">
 							{#if /iPhone|iPad|Android/.test(session.device)}
 								<Smartphone size={14} strokeWidth={1.6} />
 							{:else}
@@ -147,7 +147,7 @@ import { invalidateAll } from '$app/navigation';
 									</span>
 								{/if}
 							</p>
-							<p class="mt-0.5 text-[11.5px] text-ink-3">
+							<p class="mt-0.5 text-[11.5px] text-ink-2">
 								{session.ip || 'unknown ip'} · active {new Date(session.lastSeenAt).toLocaleDateString()}
 							</p>
 						</div>
@@ -164,7 +164,7 @@ import { invalidateAll } from '$app/navigation';
 					</div>
 				{/each}
 			</div>
-			<p class="mt-2 text-[11px] leading-5 text-ink-3">
+			<p class="mt-2 text-[11px] leading-5 text-ink-2">
 				Every browser that signs in with your Telegram account gets its own session. Revoking one does not
 				affect the others.
 			</p>
@@ -173,31 +173,31 @@ import { invalidateAll } from '$app/navigation';
 		<!-- storage -->
 		<section class="mt-10 border-t border-rule pt-4">
 			<div class="flex items-center justify-between">
-				<span class="text-[11.5px] font-medium text-ink-3">03 — Storage</span>
+				<span class="text-[11.5px] font-medium text-ink-2">03 — Storage</span>
 			</div>
 
 			<dl class="mt-4 grid gap-px border border-rule bg-rule sm:grid-cols-3">
 				{#each [{ k: 'Used', v: formatBytes(usage.bytes) }, { k: 'Files', v: usage.files }, { k: 'In trash', v: formatBytes(usage.trashBytes) }] as tile}
 					<div class="bg-paper-2 px-4 py-3.5">
-						<dt class="text-[11.5px] font-medium text-ink-3">{tile.k}</dt>
+						<dt class="text-[11.5px] font-medium text-ink-2">{tile.k}</dt>
 						<dd class="mt-1 font-display text-2xl leading-none text-ink">{tile.v}</dd>
 					</div>
 				{/each}
 			</dl>
 
 			<div class="mt-5">
-				<span class="text-[11.5px] font-medium text-ink-3">By type</span>
+				<span class="text-[11.5px] font-medium text-ink-2">By type</span>
 				<div class="mt-2 border-t border-rule">
 					{#each kindRows as row (row.key)}
 						<div class="flex items-center gap-3 border-b border-rule py-2">
-							<span class="w-20 text-[11px] text-ink-3">{row.label}</span>
+							<span class="w-20 text-[11px] text-ink-2">{row.label}</span>
 							<div class="h-1.5 flex-1 bg-paper-3">
 								<div
 									class="h-full bg-ink-2"
 									style="width:{Math.round(((usage.marked?.[row.key] || 0) / maxKind) * 100)}%"
 								></div>
 							</div>
-							<span class="w-16 text-right text-[11px] text-ink-3">
+							<span class="w-16 text-right text-[11px] text-ink-2">
 								{formatBytes(usage.marked?.[row.key] || 0)}
 							</span>
 						</div>
@@ -208,7 +208,7 @@ import { invalidateAll } from '$app/navigation';
 
 		<!-- telegram -->
 		<section class="mt-10 border-t border-rule pt-4">
-			<span class="text-[11.5px] font-medium text-ink-3">04 — Telegram</span>
+			<span class="text-[11.5px] font-medium text-ink-2">04 — Telegram</span>
 			<div class="mt-3 flex items-center justify-between gap-4 border-t border-rule py-3">
 				<span class="text-[12.5px] text-ink-2">Files are kept</span>
 				<span class="flex items-center gap-2 text-[12.5px] text-ink">
@@ -227,7 +227,7 @@ import { invalidateAll } from '$app/navigation';
 
 		<!-- about -->
 		<section class="mt-10 border-t border-rule pt-4">
-			<span class="text-[11.5px] font-medium text-ink-3">05 — About</span>
+			<span class="text-[11.5px] font-medium text-ink-2">05 — About</span>
 			<p class="mt-3 max-w-[38rem] text-[12.5px] leading-6 text-ink-2">
 				{s.siteName} keeps your files in your own Telegram chat and remembers where each one lives.
 				Nothing is shared unless you create a link.

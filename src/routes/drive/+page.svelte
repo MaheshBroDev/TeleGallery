@@ -85,19 +85,19 @@
 	<!-- breadcrumb rail -->
 	<div class="flex flex-wrap items-center gap-1.5 border-b border-rule px-4 py-2 sm:px-6">
 		{#each data.crumbs as crumb, i}
-			{#if i > 0}<ChevronRight size={11} class="text-ink-3/60" />{/if}
+			{#if i > 0}<ChevronRight size={11} class="text-ink-2/60" />{/if}
 			{#if i === data.crumbs.length - 1}
 				<span class="text-[11px] text-ink-2">{crumb.name}</span>
 			{:else}
 				<a
 					href={crumb.id ? `/drive?folder=${crumb.id}` : '/drive'}
-					class="text-[11px] text-ink-3 transition-colors hover:text-ink"
+					class="text-[11px] text-ink-2 transition-colors hover:text-ink"
 				>
 					{crumb.name}
 				</a>
 			{/if}
 		{/each}
-		<span class="ml-auto hidden text-[11px] text-ink-3 sm:block">
+		<span class="ml-auto hidden text-[11px] text-ink-2 sm:block">
 			{view} view
 		</span>
 	</div>
@@ -105,7 +105,7 @@
 	<div class="px-4 py-5 sm:px-6">
 		{#if data.notFound}
 			<div class="border border-rule bg-paper-2 px-6 py-12 text-center">
-				<p class="text-[11.5px] font-medium text-ink-3">404</p>
+				<p class="text-[11.5px] font-medium text-ink-2">404</p>
 				<p class="mt-2 text-[13px] text-ink-2">This folder no longer exists.</p>
 				<a href="/drive" class="btn btn-ghost mt-5">Back to My Drive</a>
 			</div>
@@ -142,7 +142,7 @@
 		<div class="rise border border-rule-strong bg-paper-2 px-12 py-10 text-center shadow-[0_30px_70px_-40px_rgba(25,23,18,0.6)]">
 			<CornerDownRight size={22} class="mx-auto mb-3 text-accent" strokeWidth={1.4} />
 			<p class="font-display text-2xl text-ink">Drop to upload</p>
-			<p class="text-[11.5px] text-ink-3 mt-2">Files go to your Telegram chat</p>
+			<p class="text-[11.5px] text-ink-2 mt-2">Files go to your Telegram chat</p>
 		</div>
 	</div>
 {/if}

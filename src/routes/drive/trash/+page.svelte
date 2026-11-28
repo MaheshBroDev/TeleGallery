@@ -44,7 +44,7 @@
 		<FileGrid files={data.files} {view} trashMode />
 	{:else}
 		<div class="border border-dashed border-rule-strong bg-paper-2/40 px-6 py-16 text-center">
-			<Trash2 size={20} strokeWidth={1.3} class="mx-auto text-ink-3" />
+			<Trash2 size={20} strokeWidth={1.3} class="mx-auto text-ink-2" />
 			<p class="mt-4 font-display text-xl text-ink">Trash is empty</p>
 			<p class="mx-auto mt-1.5 max-w-[24rem] text-[13px] leading-6 text-ink-2">
 				Deleted files wait here until you remove them for good.

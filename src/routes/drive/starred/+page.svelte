@@ -23,7 +23,7 @@
 <div class="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
 	{#if !count}
 		<div class="border border-dashed border-rule-strong bg-paper-2/40 px-6 py-16 text-center">
-			<Star size={20} strokeWidth={1.3} class="mx-auto text-ink-3" />
+			<Star size={20} strokeWidth={1.3} class="mx-auto text-ink-2" />
 			<p class="mt-4 font-display text-xl text-ink">Nothing starred yet</p>
 			<p class="mx-auto mt-1.5 max-w-[24rem] text-[13px] leading-6 text-ink-2">
 				Star a file from its action menu and it will be pinned here.

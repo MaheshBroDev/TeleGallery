@@ -92,9 +92,9 @@
 
 	{#if !data.entries.length}
 		<div class="card flex flex-col items-center px-6 py-16 text-center">
-			<Activity size={20} strokeWidth={1.6} class="text-ink-3" />
+			<Activity size={20} strokeWidth={1.6} class="text-ink-2" />
 			<p class="mt-4 text-[14px] font-medium text-ink">Nothing recorded yet</p>
-			<p class="mt-1.5 max-w-[24rem] text-[12.5px] leading-relaxed text-ink-3">
+			<p class="mt-1.5 max-w-[24rem] text-[12.5px] leading-relaxed text-ink-2">
 				Imports, uploads, downloads, shares and deletions all show up here as they happen.
 			</p>
 		</div>
@@ -117,9 +117,9 @@
 							{/if}
 						</p>
 						{#if entry.detail}
-							<p class="mt-0.5 truncate text-[11.5px] text-ink-3">{entry.detail}</p>
+							<p class="mt-0.5 truncate text-[11.5px] text-ink-2">{entry.detail}</p>
 						{/if}
-						<p class="mt-0.5 text-[11px] text-ink-3">
+						<p class="mt-0.5 text-[11px] text-ink-2">
 							{formatDate(entry.createdAt)}{entry.ip ? ` · from ${entry.ip}` : ''}
 						</p>
 					</div>

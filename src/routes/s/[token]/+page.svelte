@@ -43,7 +43,7 @@
             </div>
         {:else if !file}
 			<div class="border border-dashed border-rule-strong bg-paper-2/40 px-6 py-16 text-center">
-				<FileQuestion size={22} strokeWidth={1.3} class="mx-auto text-ink-3" />
+				<FileQuestion size={22} strokeWidth={1.3} class="mx-auto text-ink-2" />
 				<h1 class="mt-4 font-display text-2xl text-ink">This link has expired</h1>
 				<p class="mx-auto mt-2 max-w-[26rem] text-[13px] leading-6 text-ink-2">
 					The file was removed, or the person who shared it revoked the link.
@@ -53,9 +53,9 @@
 		{:else}
 			<div class="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-4">
 				<div class="min-w-0">
-					<p class="text-[11.5px] font-medium text-ink-3">Shared file</p>
+					<p class="text-[11.5px] font-medium text-ink-2">Shared file</p>
 					<h1 class="mt-1.5 truncate font-display text-3xl leading-tight text-ink">{file.name}</h1>
-					<p class="text-[11.5px] text-ink-3 mt-1.5">
+					<p class="text-[11.5px] text-ink-2 mt-1.5">
 						{formatBytes(file.size)} · {formatDate(file.createdAt)}
 						{#if data.expiresAt}· link expires {formatDate(data.expiresAt)}{/if}
 					</p>
@@ -78,7 +78,7 @@
                         <a class="block border-b border-rule py-3" href={child.kind === 'folder' ? `/s/${data.token}?item=${encodeURIComponent(child.id)}` : `/s/${data.token}/file?item=${encodeURIComponent(child.id)}`}>
                             {child.kind === 'folder' ? '📁' : '📄'} {child.name}
                         </a>
-                    {:else}<p class="py-4 text-ink-3">This folder is empty.</p>{/each}
+                    {:else}<p class="py-4 text-ink-2">This folder is empty.</p>{/each}
                 {:else if file.kind === 'image'}
 					<img
 						src={data.src}
@@ -106,7 +106,7 @@
 					></iframe>
 				{:else}
 					<div class="border border-rule bg-paper-2 px-6 py-12 text-center">
-						<p class="text-[11.5px] font-medium text-ink-3">No inline preview</p>
+						<p class="text-[11.5px] font-medium text-ink-2">No inline preview</p>
 						<p class="mx-auto mt-2 max-w-[24rem] text-[13px] leading-6 text-ink-2">
 							This file type can’t be shown in the browser. Use the download button above.
 						</p>
@@ -114,7 +114,7 @@
 				{/if}
 			</div>
 
-			<p class="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-ink-3">
+			<p class="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-ink-2">
 				<Lock size={10} /> Shared privately
 			</p>
 		{/if}

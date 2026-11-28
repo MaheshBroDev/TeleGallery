@@ -232,7 +232,7 @@
 				</button>
 			</div>
 			<div class="px-4 pb-2">
-				<p class="text-[11.5px] font-medium text-ink-3">Up next · {player.items.length} playable</p>
+				<p class="text-[11.5px] font-medium text-ink-2">Up next · {player.items.length} playable</p>
 			</div>
 			<div class="flex-1 overflow-y-auto px-2 pb-4">
 				{#each player.items as item, i (item.id)}
@@ -243,12 +243,12 @@
 							: 'hover:bg-paper-3'}"
 						onclick={() => player.select(item.id)}
 					>
-						<span class="mt-0.5 text-[11px] text-ink-3 num">{String(i + 1).padStart(2, '0')}</span>
+						<span class="mt-0.5 text-[11px] text-ink-2 num">{String(i + 1).padStart(2, '0')}</span>
 						<span class="min-w-0 flex-1">
 							<span class="block truncate text-[12.5px] {i === player.index ? 'text-accent' : 'text-ink'}">
 								{item.name}
 							</span>
-							<span class="mt-0.5 block text-[11px] text-ink-3">
+							<span class="mt-0.5 block text-[11px] text-ink-2">
 								{item.kind === 'video' ? 'Video' : item.kind === 'audio' ? 'Audio' : 'Image'} · {formatBytes(item.size)}
 							</span>
 						</span>
@@ -269,7 +269,7 @@
 			{/if}
 			<div class="min-w-0 flex-1">
 				<h1 class="truncate text-[13.5px] font-medium text-ink">{file?.name}</h1>
-				<p class="truncate text-[11.5px] text-ink-3">
+				<p class="truncate text-[11.5px] text-ink-2">
 					{formatBytes(file?.size ?? 0)} · {formatDate(file?.createdAt)} · {data.parts} stored piece{data.parts === 1
 						? ''
 						: 's'}
@@ -435,7 +435,7 @@
 		<!-- links strip -->
 		<footer class="shrink-0 border-t border-rule bg-paper-2/60 px-4 py-3">
 			<div class="flex flex-wrap items-center gap-2">
-				<span class="text-[11.5px] text-ink-3">Links</span>
+				<span class="text-[11.5px] text-ink-2">Links</span>
 
 				<button
 					class="flex items-center gap-1.5 rounded-[8px] bg-paper-3 px-2.5 py-1.5 text-[11.5px] text-ink-2 transition hover:text-ink disabled:opacity-40"
@@ -463,14 +463,14 @@
 					</a>
 				{:else}
 					<button
-						class="flex items-center gap-1.5 rounded-[8px] bg-paper-3 px-2.5 py-1.5 text-[11.5px] text-ink-3 transition hover:text-ink"
+						class="flex items-center gap-1.5 rounded-[8px] bg-paper-3 px-2.5 py-1.5 text-[11.5px] text-ink-2 transition hover:text-ink"
 						onclick={share}
 					>
 						<Link2 size={11} /> Create a link
 					</button>
 				{/if}
 
-				<p class="ml-auto hidden text-[11px] text-ink-3 sm:block">
+				<p class="ml-auto hidden text-[11px] text-ink-2 sm:block">
 					Space plays · ← → seek · ↑ ↓ volume · f fullscreen · 1–9 jump
 				</p>
 			</div>
