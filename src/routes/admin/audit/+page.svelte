@@ -1,4 +1,6 @@
 <script>
+	import { onMount } from 'svelte';
+
 	let entries = $state([]);
 	let actions = $state([]);
 	let action = $state('');
@@ -20,7 +22,7 @@
 		}
 	}
 
-	load();
+	onMount(load);
 
 	const when = (iso) => iso.slice(0, 19).replace('T', ' ');
 </script>

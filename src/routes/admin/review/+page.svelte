@@ -1,4 +1,5 @@
 <script>
+	import { onMount } from 'svelte';
 	import { formatBytes } from '#lib/format.js';
 	import { Eye, FileText, Image, Music, Video, Archive, ShieldAlert } from 'lucide-svelte';
 
@@ -22,7 +23,7 @@
 		if (res.ok) people = body.people;
 		else error = body.error;
 	}
-	loadPeople();
+	onMount(loadPeople);
 
 	async function pickPerson(p) {
 		person = p;

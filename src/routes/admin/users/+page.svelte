@@ -1,4 +1,5 @@
 <script>
+	import { onMount } from 'svelte';
 	import { formatBytes } from '#lib/format.js';
 	import { Search, ShieldOff, ShieldCheck, X } from 'lucide-svelte';
 
@@ -33,7 +34,7 @@
 		}
 	}
 
-	load();
+	onMount(load);
 
 	let timer;
 	function onSearch(event) {
