@@ -3,7 +3,7 @@
 	import ThemeToggle from './ThemeToggle.svelte';
 	import { page } from '$app/state';
 	import { formatBytes } from '#lib/format.js';
-	import { HardDrive, Star, Clock, Trash2, Settings, LogOut, Plus, Activity } from 'lucide-svelte';
+	import { HardDrive, Star, Clock, Trash2, Settings, LogOut, Plus, Activity, Terminal } from 'lucide-svelte';
 
 	let { data, user, onNewFolder } = $props();
 
@@ -12,7 +12,8 @@
 		{ href: '/drive/starred', label: 'Starred', icon: Star },
 		{ href: '/drive/recent', label: 'Recent', icon: Clock },
 		{ href: '/drive/trash', label: 'Trash', icon: Trash2 },
-		{ href: '/drive/activity', label: 'Activity', icon: Activity }
+		{ href: '/drive/activity', label: 'Activity', icon: Activity },
+		{ href: '/drive/helper', label: 'Helper', icon: Terminal }
 	];
 
 	const isActive = (href) =>
