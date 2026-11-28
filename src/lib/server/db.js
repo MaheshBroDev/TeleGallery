@@ -127,6 +127,13 @@ for (const [table, column, type] of [
 
 db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);');
 
+db.exec(`CREATE TABLE IF NOT EXISTS metrics_daily (
+	day TEXT NOT NULL,
+	name TEXT NOT NULL,
+	count INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (day, name)
+)`);
+
 export const nowIso = () => new Date().toISOString();
 
 // Existing share links remain public after migration.

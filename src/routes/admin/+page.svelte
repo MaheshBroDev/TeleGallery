@@ -15,6 +15,9 @@
 
 	const storageLabel = (mode) =>
 		mode === 'telegram' ? 'In Telegram' : mode === 'mtproto' ? 'Per-account Telegram' : 'On this server';
+
+	const funnel = $derived(s.funnel);
+	const peak = $derived(Math.max(1, ...funnel.dailyVisits.map((d) => d.count)));
 </script>
 
 <svelte:head>
@@ -33,6 +36,49 @@
 			<p class="mt-1.5 text-[12px] text-ink-2">{card.note}</p>
 		</a>
 	{/each}
+</section>
+
+<section class="mt-4 border border-rule bg-[var(--shell)]">
+	<div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule px-4 py-3">
+		<h2 class="text-[13px] font-semibold text-ink">Visitor funnel, last 14 days</h2>
+		<p class="text-[11.5px] text-ink-2">Counted without cookies, without a tracker, and without storing who visited</p>
+	</div>
+
+	<div class="grid divide-y divide-rule sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+		<div class="px-4 py-3">
+			<p class="text-[11.5px] text-ink-2">Landing views</p>
+			<p class="num mt-1 text-[1.4rem] leading-none text-ink">{funnel.visits}</p>
+		</div>
+		<div class="px-4 py-3">
+			<p class="text-[11.5px] text-ink-2">Sign-in started</p>
+			<p class="num mt-1 text-[1.4rem] leading-none text-ink">{funnel.starts}</p>
+			<p class="num mt-1 text-[11px] text-ink-2">{funnel.startRate === null ? 'no visits yet' : funnel.startRate + '% of views'}</p>
+		</div>
+		<div class="px-4 py-3">
+			<p class="text-[11.5px] text-ink-2">Sign-in finished</p>
+			<p class="num mt-1 text-[1.4rem] leading-none text-ink">{funnel.done}</p>
+			<p class="num mt-1 text-[11px] text-ink-2">{funnel.doneRate === null ? 'none started' : funnel.doneRate + '% of starts'}</p>
+		</div>
+		<div class="px-4 py-3">
+			<p class="text-[11.5px] text-ink-2">End to end</p>
+			<p class="num mt-1 text-[1.4rem] leading-none text-ink">{funnel.endToEnd === null ? '—' : funnel.endToEnd + '%'}</p>
+			<p class="num mt-1 text-[11px] text-ink-2">{funnel.loginViews} login views · {funnel.connectViews} connect views</p>
+		</div>
+	</div>
+
+	<div class="border-t border-rule px-4 py-3">
+		<div class="flex items-end gap-1" aria-hidden="true">
+			{#each funnel.dailyVisits as day}
+				<div class="flex flex-1 flex-col justify-end gap-0.5" title="{day.day}: {day.count} views">
+					<div class="rounded-sm bg-accent/25" style="height:{Math.round((day.count / peak) * 34) + 2}px"></div>
+				</div>
+			{/each}
+		</div>
+		<div class="mt-1.5 flex justify-between text-[10.5px] text-ink-2">
+			<span>{funnel.dailyVisits[0]?.day.slice(5)}</span>
+			<span>{funnel.dailyVisits.at(-1)?.day.slice(5)}</span>
+		</div>
+	</div>
 </section>
 
 <div class="mt-4 grid gap-4 lg:grid-cols-[1.15fr_1fr]">

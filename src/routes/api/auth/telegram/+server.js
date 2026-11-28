@@ -3,6 +3,7 @@ import { verifyTelegramAuth } from '#lib/server/telegram.js';
 import { record } from '#lib/server/audit.js';
 import { json } from '#lib/server/http.js';
 import { telegramLoginEnabled } from '#lib/server/config.js';
+import { bump } from '#lib/server/metrics.js';
 
 function signIn(event, tgUser) {
 	const userId = upsertUser({
@@ -25,6 +26,7 @@ function signIn(event, tgUser) {
 		ip: event.getClientAddress?.() ?? null
 	});
 	rememberAccount(event, id);
+	bump('login.complete');
 	event.cookies.set(SESSION_COOKIE, id, {
 		path: '/',
 		httpOnly: true,

@@ -2,6 +2,7 @@ import { db, nowIso } from './db.js';
 import { record } from './audit.js';
 import { accountContext } from './tg/account.js';
 import { matchesAdminId } from './config.js';
+import { funnel as funnelStats } from './metrics.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const since = (ms) => new Date(Date.now() - ms).toISOString();
@@ -73,7 +74,8 @@ export function overview() {
 		logins24h: logins,
 		uploads24h: uploads,
 		byAction,
-		storage
+		storage,
+		funnel: funnelStats(14)
 	};
 }
 

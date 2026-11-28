@@ -2,6 +2,7 @@ import { upsertUser, createSession, rememberAccount, SESSION_COOKIE, MAX_AGE, ba
 import { saveAccount } from './store.js';
 import { seal } from './crypto.js';
 import { TgError } from './errors.js';
+import { bump } from '../metrics.js';
 
 export function finishSignIn(event, { provider, phone, session: sessionString, profile }) {
 	const displayName = String(profile?.displayName || 'Telegram user').trim();
@@ -28,6 +29,7 @@ export function finishSignIn(event, { provider, phone, session: sessionString, p
 		ip: event.getClientAddress?.() ?? null
 	});
 	rememberAccount(event, id);
+	bump('login.complete');
 	event.cookies.set(SESSION_COOKIE, id, {
 		path: '/',
 		httpOnly: true,
