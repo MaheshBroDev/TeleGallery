@@ -76,7 +76,7 @@
 			<div class="flex items-start justify-between">
 				<div>
 					<h2 class="display text-[1.35rem] text-ink">Add from Telegram</h2>
-					<p class="mt-1 text-[12.5px] leading-relaxed text-ink-3">
+					<p class="mt-1 text-[12.5px] leading-relaxed text-ink-2">
 						Paste a link to a post that has a file in it. The file is copied in place — nothing is re-uploaded.
 					</p>
 				</div>
@@ -87,7 +87,7 @@
 
 			<label class="mt-5 block text-[12.5px] font-medium text-ink" for="import-link">Post link</label>
 			<div class="relative mt-1.5">
-				<Link2 size={13} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
+				<Link2 size={13} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-2" />
 				<input
 					id="import-link"
 					class="input pl-8"
@@ -97,7 +97,7 @@
 					spellcheck="false"
 				/>
 			</div>
-			<p class="mt-1.5 text-[11.5px] text-ink-3">
+			<p class="mt-1.5 text-[11.5px] text-ink-2">
 				Paste a link to any post you can open in Telegram.
 			</p>
 
@@ -123,7 +123,7 @@
 			{/if}
 
 			<div class="mt-6 flex items-center justify-between gap-3">
-				<p class="text-[11.5px] leading-relaxed text-ink-3">
+				<p class="text-[11.5px] leading-relaxed text-ink-2">
 					If a post cannot be read, ask an admin of that chat to allow access.
 				</p>
 				<div class="flex shrink-0 gap-2">

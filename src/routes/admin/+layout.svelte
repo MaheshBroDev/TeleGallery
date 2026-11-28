@@ -39,7 +39,7 @@
 		<div class="flex flex-col gap-6">
 			<header class="flex flex-wrap items-end justify-between gap-3">
 				<div>
-					<p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Operations</p>
+					<p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-2">Operations</p>
 					<h1 class="display mt-1 text-[1.75rem] leading-tight tracking-[-0.02em] text-ink">Administration</h1>
 					<p class="mt-1.5 max-w-[42rem] text-[13px] text-ink-2">
 						Signed in as {data.admin.name}. Every look at someone else’s files here is written to the log with your reason.

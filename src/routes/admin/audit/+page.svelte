@@ -40,7 +40,7 @@
 			<option value={row.action}>{row.action} ({row.count})</option>
 		{/each}
 	</select>
-	<span class="ml-auto text-[12px] text-ink-3">{entries.length} entries</span>
+	<span class="ml-auto text-[12px] text-ink-2">{entries.length} entries</span>
 </div>
 
 {#if error}
@@ -51,7 +51,7 @@
 	<div class="overflow-x-auto">
 		<table class="w-full min-w-[48rem] border-collapse text-left">
 			<thead>
-				<tr class="border-b border-rule text-[11px] uppercase tracking-[0.12em] text-ink-3">
+				<tr class="border-b border-rule text-[11px] uppercase tracking-[0.12em] text-ink-2">
 					<th class="px-4 py-3 font-semibold">When</th>
 					<th class="px-3 py-3 font-semibold">Action</th>
 					<th class="px-3 py-3 font-semibold">Who</th>
@@ -62,11 +62,11 @@
 			<tbody>
 				{#each entries as entry (entry.id)}
 					<tr class="border-b border-rule/70 align-top text-[12.5px]">
-						<td class="num whitespace-nowrap px-4 py-2.5 text-ink-3">{when(entry.createdAt)}</td>
+						<td class="num whitespace-nowrap px-4 py-2.5 text-ink-2">{when(entry.createdAt)}</td>
 						<td class="px-3 py-2.5 font-mono text-[11.5px] text-ink">{entry.action}</td>
 						<td class="px-3 py-2.5 text-ink-2">{entry.actor}</td>
 						<td class="px-3 py-2.5 text-ink-2">{entry.subject || entry.targetName || '—'}</td>
-						<td class="max-w-[24rem] truncate px-4 py-2.5 text-ink-3" title={entry.detail || ''}>{entry.detail || '—'}</td>
+						<td class="max-w-[24rem] truncate px-4 py-2.5 text-ink-2" title={entry.detail || ''}>{entry.detail || '—'}</td>
 					</tr>
 				{:else}
 					<tr>

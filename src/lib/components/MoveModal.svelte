@@ -77,7 +77,7 @@
 			<div class="flex items-start justify-between border-b border-rule px-5 py-3">
 				<div class="min-w-0">
 					<h2 class="truncate font-display text-lg text-ink">Move “{file.name}”</h2>
-					<p class="mt-0.5 text-[11.5px] text-ink-3">Choose a destination</p>
+					<p class="mt-0.5 text-[11.5px] text-ink-2">Choose a destination</p>
 				</div>
 				<button class="icon-btn h-7 w-7" onclick={() => (drive.move = null)}><X size={13} /></button>
 			</div>
@@ -87,18 +87,18 @@
 					{#if trail.length > 1}
 						<button class="icon-btn h-6 w-6" onclick={goUp} title="Up one level"><ArrowUp size={12} /></button>
 					{/if}
-					<p class="truncate text-[11px] text-ink-3">
+					<p class="truncate text-[11px] text-ink-2">
 						{trail.map((t) => t.name).join(' / ')}
 					</p>
 				</div>
 
 				<div class="mt-2.5 h-52 overflow-y-auto border border-rule">
 					{#if loading}
-						<div class="grid h-full place-items-center text-ink-3">
+						<div class="grid h-full place-items-center text-ink-2">
 							<LoaderCircle size={16} class="animate-[spin_1s_linear_infinite]" />
 						</div>
 					{:else if !folders.length}
-						<div class="grid h-full place-items-center px-4 text-center text-[12px] text-ink-3">
+						<div class="grid h-full place-items-center px-4 text-center text-[12px] text-ink-2">
 							No subfolders here — move into this level instead.
 						</div>
 					{:else}
@@ -107,9 +107,9 @@
 								class="flex w-full items-center gap-2.5 border-b border-rule px-3 py-2 text-left text-[13px] text-ink-2 transition-colors last:border-0 hover:bg-paper-3 hover:text-ink"
 								onclick={() => enter(folder)}
 							>
-								<Folder size={13} strokeWidth={1.6} class="text-ink-3" />
+								<Folder size={13} strokeWidth={1.6} class="text-ink-2" />
 								<span class="flex-1 truncate">{folder.name}</span>
-								<ChevronRight size={12} class="text-ink-3" />
+								<ChevronRight size={12} class="text-ink-2" />
 							</button>
 						{/each}
 					{/if}

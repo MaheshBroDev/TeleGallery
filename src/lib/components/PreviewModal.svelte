@@ -69,7 +69,7 @@
 					<iframe {src} title={file.name} class="h-full w-full max-w-4xl border border-rule bg-white"></iframe>
 				{:else}
 					<div class="border border-rule bg-paper-2 p-8 text-center">
-						<p class="text-[11.5px] font-medium text-ink-3">No preview</p>
+						<p class="text-[11.5px] font-medium text-ink-2">No preview</p>
 						<p class="mt-2 max-w-[18rem] text-[13px] leading-6 text-ink-2">
 							This file type can’t be rendered in the browser.
 						</p>

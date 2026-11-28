@@ -41,7 +41,7 @@
 			></video>
 		{:else}
 			{@const Icon = icon}
-			<Icon size={26} strokeWidth={1.1} class={kind === 'folder' ? 'text-ink-2' : 'text-ink-3'} />
+			<Icon size={26} strokeWidth={1.1} class={kind === 'folder' ? 'text-ink-2' : 'text-ink-2'} />
 		{/if}
 		{#if file.starred}
 			<span class="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent"></span>
@@ -49,5 +49,5 @@
 	</div>
 {:else}
 	{@const Icon = icon}
-	<Icon {size} strokeWidth={1.6} class={kind === 'folder' ? 'text-ink-2' : 'text-ink-3'} />
+	<Icon {size} strokeWidth={1.6} class={kind === 'folder' ? 'text-ink-2' : 'text-ink-2'} />
 {/if}

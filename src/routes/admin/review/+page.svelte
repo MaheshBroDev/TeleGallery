@@ -78,7 +78,7 @@
 
 <div class="mt-4 grid gap-4 lg:grid-cols-[18rem_1fr]">
 	<div class="card p-3">
-		<p class="px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">People with an account</p>
+		<p class="px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-2">People with an account</p>
 		<ul class="mt-2 max-h-[16rem] space-y-0.5 overflow-y-auto">
 			{#each people as p (p.id)}
 				<li>
@@ -90,9 +90,9 @@
 					>
 						<span class="flex items-center justify-between gap-2">
 							<span class="truncate text-[12.5px] font-medium text-ink">{p.name}</span>
-							<span class="num shrink-0 text-[11px] text-ink-3">{p.media}</span>
+							<span class="num shrink-0 text-[11px] text-ink-2">{p.media}</span>
 						</span>
-						<span class="num mt-0.5 block truncate text-[11px] text-ink-3">{p.phone || p.tgId || '—'}</span>
+						<span class="num mt-0.5 block truncate text-[11px] text-ink-2">{p.phone || p.tgId || '—'}</span>
 					</button>
 				</li>
 			{:else}
@@ -101,7 +101,7 @@
 		</ul>
 
 		{#if person}
-			<p class="mt-3 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">Their chats</p>
+			<p class="mt-3 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-2">Their chats</p>
 			<ul class="mt-1.5 max-h-[14rem] space-y-0.5 overflow-y-auto">
 				{#each chats as c}
 					<li>
@@ -112,7 +112,7 @@
 							onclick={() => { chat = c; items = []; opened = false; }}
 						>
 							<span class="truncate text-[12px] text-ink">{c.title}</span>
-							<span class="num shrink-0 text-[11px] text-ink-3">{c.media}</span>
+							<span class="num shrink-0 text-[11px] text-ink-2">{c.media}</span>
 						</button>
 					</li>
 				{:else}
@@ -125,7 +125,7 @@
 	<div class="card p-4">
 		<div class="flex flex-wrap items-end gap-2">
 			<label class="min-w-[14rem] flex-1">
-				<span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">Reason for review</span>
+				<span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-2">Reason for review</span>
 				<input class="input mt-1" bind:value={reason} placeholder="e.g. report about a shared link" />
 			</label>
 			<button class="btn btn-primary" disabled={!readyt || busy} onclick={openGallery}>
@@ -152,10 +152,10 @@
 						class="group rounded-xl border border-rule bg-paper-3/40 p-2.5 transition-colors hover:border-rule-strong"
 					>
 						<div class="grid h-20 place-items-center rounded-lg bg-paper-2">
-							<Icon size={20} strokeWidth={1.6} class="text-ink-3 transition-colors group-hover:text-accent" />
+							<Icon size={20} strokeWidth={1.6} class="text-ink-2 transition-colors group-hover:text-accent" />
 						</div>
 						<p class="mt-2 truncate text-[11.5px] font-medium text-ink" title={item.name}>{item.name}</p>
-						<p class="num mt-0.5 text-[10.5px] text-ink-3">{formatBytes(item.size)} · {item.postedAt?.slice(0, 10)}</p>
+						<p class="num mt-0.5 text-[10.5px] text-ink-2">{formatBytes(item.size)} · {item.postedAt?.slice(0, 10)}</p>
 					</a>
 				{:else}
 					<p class="col-span-full py-6 text-center text-[12.5px] text-ink-2">Nothing here.</p>

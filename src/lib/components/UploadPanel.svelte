@@ -25,10 +25,10 @@
 						<span class="h-1 w-28 bg-paper-3">
 							<span class="block h-full bg-accent transition-all" style="width:{uploader.totalProgress}%"></span>
 						</span>
-						<span class="text-[11px] text-ink-3">{uploader.totalProgress}%</span>
+						<span class="text-[11px] text-ink-2">{uploader.totalProgress}%</span>
 					</div>
 				</div>
-				<ChevronDown size={14} class="shrink-0 text-ink-3 transition {uploader.open ? '' : 'rotate-180'}" />
+				<ChevronDown size={14} class="shrink-0 text-ink-2 transition {uploader.open ? '' : 'rotate-180'}" />
 			</button>
 
 			{#if uploader.open}
@@ -43,7 +43,7 @@
 							></span>
 							<div class="min-w-0 flex-1">
 								<p class="truncate text-[12px] text-ink">{item.name}</p>
-								<p class="text-[11px] text-ink-3">
+								<p class="text-[11px] text-ink-2">
 									{#if item.status === 'error'}
 										<span class="text-danger">{item.error}</span>
 									{:else if item.status === 'done'}
@@ -60,7 +60,7 @@
 
 			<div class="flex justify-end border-t border-rule px-3 py-1.5">
 				<button
-					class="text-[11px] text-ink-3 transition-colors hover:text-ink"
+					class="text-[11px] text-ink-2 transition-colors hover:text-ink"
 					onclick={() => uploader.clearFinished()}
 				>
 					Clear

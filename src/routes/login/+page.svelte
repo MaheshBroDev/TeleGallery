@@ -106,11 +106,7 @@
 
 		<aside class="vault relative hidden w-[46%] shrink-0 lg:block" aria-hidden="true">
 			<div class="flex h-full flex-col justify-center px-12 xl:px-16">
-				<p class="text-[11px] font-semibold uppercase tracking-[0.16em] vault-quiet">
-					After you sign in
-				</p>
-
-				<div class="relative mt-7 pl-10">
+				<div class="relative pl-10">
 					<span class="absolute bottom-3 left-[7px] top-3 border-l border-dashed vault-rule"></span>
 
 					{#each rooms as room}

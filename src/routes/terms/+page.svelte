@@ -110,7 +110,7 @@
 			</p>
 		</div>
 
-		<p class="mt-8 border-t border-rule pt-6 text-[12.5px] text-ink-3">
+		<p class="mt-8 border-t border-rule pt-6 text-[12.5px] text-ink-2">
 			Last updated <time datetime="2026-11-28">28 November 2026</time>.
 		</p>
 	</main>

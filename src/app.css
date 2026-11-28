@@ -21,6 +21,7 @@
 	--color-rule-strong: var(--line-strong);
 	--color-accent: var(--thread);
 	--color-accent-soft: var(--thread-soft);
+	--color-accent-ink: var(--thread-ink);
 	--color-danger: var(--wine);
 	--color-success: var(--moss);
 	--color-warn: var(--ochre);
@@ -37,6 +38,8 @@
 	--line-strong: rgba(19, 33, 31, 0.26);
 	--thread: #0f7c7b;
 	--thread-soft: rgba(15, 124, 123, 0.1);
+	/* accent for small text on paper: the display accent is 4.27:1, below the text floor */
+	--thread-ink: #0a6360;
 	--wine: #a63d53;
 	--moss: #2f6b4f;
 	--ochre: #8a6a1f;
@@ -64,6 +67,7 @@
 	--line-strong: rgba(232, 239, 236, 0.28);
 	--thread: #5ad1c8;
 	--thread-soft: rgba(90, 209, 200, 0.12);
+	--thread-ink: #5ad1c8;
 	--wine: #e08a9b;
 	--moss: #6fbd93;
 	--ochre: #d9b169;

@@ -18,7 +18,7 @@
 		>
 			<span class="mt-1.5 h-1.5 w-1.5 shrink-0 {marks[toast.type] || marks.info}"></span>
 			<p class="flex-1 text-[12.5px] leading-5 text-ink-2">{toast.message}</p>
-			<button class="mt-0.5 text-ink-3 transition-colors hover:text-ink" onclick={() => toasts.dismiss(toast.id)}>
+			<button class="mt-0.5 text-ink-2 transition-colors hover:text-ink" onclick={() => toasts.dismiss(toast.id)}>
 				<X size={12} />
 			</button>
 		</div>

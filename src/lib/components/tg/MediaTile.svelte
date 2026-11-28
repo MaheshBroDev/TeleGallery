@@ -29,7 +29,7 @@
 				class="h-full w-full object-cover {item.available ? '' : 'grayscale'}"
 			/>
 		{:else}
-			<div class="flex h-full w-full items-center justify-center text-ink-3">
+			<div class="flex h-full w-full items-center justify-center text-ink-2">
 				<Icon size={26} strokeWidth={1.5} />
 			</div>
 		{/if}

@@ -40,12 +40,12 @@
 	<div class="min-w-0 flex-1">
 		<h1 class="display truncate text-[1.15rem] leading-tight text-ink">{title}</h1>
 		{#if subtitle}
-			<p class="mt-0.5 truncate text-[11.5px] text-ink-3">{subtitle}</p>
+			<p class="mt-0.5 truncate text-[11.5px] text-ink-2">{subtitle}</p>
 		{/if}
 	</div>
 
 	<div class="relative hidden w-56 shrink-0 sm:block">
-		<Search size={13} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
+		<Search size={13} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-2" />
 		<input
 			class="input h-8 pl-8 pr-7 text-[12.5px]"
 			placeholder="Search files"
@@ -54,7 +54,7 @@
 		/>
 		{#if query}
 			<button
-				class="absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-3 transition-colors hover:text-ink"
+				class="absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-2 transition-colors hover:text-ink"
 				onclick={() => ((query = ''), onInput({ target: { value: '' } }))}
 				aria-label="Clear search"
 			>
@@ -67,7 +67,7 @@
 		<div class="hidden items-center gap-0.5 rounded-[9px] bg-paper-3 p-0.5 sm:flex">
 			<button
 				class="grid h-6 w-6 place-items-center rounded-[7px] transition-colors {view === 'list' ? 'bg-paper-2 text-ink shadow-sm'
-					: 'text-ink-3 hover:text-ink'}"
+					: 'text-ink-2 hover:text-ink'}"
 				onclick={() => (view = 'list')}
 				title="List view"
 			>
@@ -75,7 +75,7 @@
 			</button>
 			<button
 				class="grid h-6 w-6 place-items-center rounded-[7px] transition-colors {view === 'grid' ? 'bg-paper-2 text-ink shadow-sm'
-					: 'text-ink-3 hover:text-ink'}"
+					: 'text-ink-2 hover:text-ink'}"
 				onclick={() => (view = 'grid')}
 				title="Grid view"
 			>

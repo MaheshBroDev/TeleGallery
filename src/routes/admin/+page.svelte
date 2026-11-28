@@ -26,8 +26,8 @@
 	{#each cards as card}
 		<a href={card.href} class="card group p-4 transition-colors hover:border-rule-strong">
 			<div class="flex items-start justify-between">
-				<span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">{card.label}</span>
-				<card.icon size={15} strokeWidth={1.8} class="text-ink-3 transition-colors group-hover:text-accent" />
+				<span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-2">{card.label}</span>
+				<card.icon size={15} strokeWidth={1.8} class="text-ink-2 transition-colors group-hover:text-accent" />
 			</div>
 			<p class="num mt-3 text-[1.65rem] leading-none tracking-[-0.02em] text-ink">{card.value}</p>
 			<p class="mt-1.5 text-[12px] text-ink-2">{card.note}</p>
@@ -39,7 +39,7 @@
 	<section class="card p-4">
 		<div class="flex items-baseline justify-between">
 			<h2 class="text-[13px] font-semibold text-ink">Last 24 hours</h2>
-			<span class="text-[11.5px] text-ink-3">
+			<span class="text-[11.5px] text-ink-2">
 				{s.logins24h} sign-ins · {s.uploads24h} uploads
 			</span>
 		</div>
@@ -63,7 +63,7 @@
 			{#each s.storage as row}
 				<li class="flex items-center justify-between gap-3">
 					<span class="text-[12.5px] text-ink-2">{storageLabel(row.mode)}</span>
-					<span class="num text-[12.5px] text-ink">{formatBytes(row.bytes)} <span class="text-ink-3">· {row.count}</span></span>
+					<span class="num text-[12.5px] text-ink">{formatBytes(row.bytes)} <span class="text-ink-2">· {row.count}</span></span>
 				</li>
 			{:else}
 				<li class="text-[12.5px] text-ink-2">Nothing stored yet.</li>
@@ -80,7 +80,7 @@
 <section class="card mt-4">
 	<div class="flex items-baseline justify-between px-4 pt-4">
 		<h2 class="text-[13px] font-semibold text-ink">Recent activity</h2>
-		<a href="/admin/audit" class="flex items-center gap-1 text-[12px] font-medium text-accent hover:underline">
+		<a href="/admin/audit" class="flex items-center gap-1 text-[12px] font-medium text-accent-ink hover:underline">
 			Full log <ArrowUpRight size={13} />
 		</a>
 	</div>
@@ -92,7 +92,7 @@
 						<span class="font-mono text-[11.5px] text-ink">{entry.action}</span>
 						{#if entry.subject}<span class="truncate text-[12px] text-ink-2">{entry.subject}</span>{/if}
 					</span>
-					<span class="num shrink-0 text-[11.5px] text-ink-3">{entry.createdAt.slice(0, 16).replace('T', ' ')}</span>
+					<span class="num shrink-0 text-[11.5px] text-ink-2">{entry.createdAt.slice(0, 16).replace('T', ' ')}</span>
 				</li>
 			{/each}
 		</ul>

@@ -99,7 +99,7 @@
 
 <div class="flex flex-wrap items-center gap-3">
 	<label class="relative flex-1 min-w-[14rem]">
-		<Search size={14} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+		<Search size={14} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-2" />
 		<input class="input pl-8" placeholder="Search name, username or Telegram id" value={q} oninput={onSearch} />
 	</label>
 	<div class="flex flex-wrap gap-1">
@@ -124,7 +124,7 @@
 	<div class="overflow-x-auto">
 		<table class="w-full min-w-[52rem] border-collapse text-left">
 			<thead>
-				<tr class="border-b border-rule text-[11px] uppercase tracking-[0.12em] text-ink-3">
+				<tr class="border-b border-rule text-[11px] uppercase tracking-[0.12em] text-ink-2">
 					<th class="px-4 py-3 font-semibold">Person</th>
 					<th class="px-3 py-3 font-semibold">Chats</th>
 					<th class="px-3 py-3 font-semibold">Files</th>
@@ -140,13 +140,13 @@
 							<p class="flex items-center gap-1.5 font-medium text-ink">
 								{user.name}
 								{#if user.role === 'admin'}
-									<span class="rounded bg-accent/12 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">admin</span>
+									<span class="rounded bg-accent/12 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-ink">admin</span>
 								{/if}
 								{#if user.bannedAt}
 									<span class="rounded bg-danger/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">suspended</span>
 								{/if}
 							</p>
-							<p class="num mt-0.5 text-[11.5px] text-ink-3">
+							<p class="num mt-0.5 text-[11.5px] text-ink-2">
 								{user.username ? '@' + user.username + ' · ' : ''}{user.tgId || 'no telegram id'}{user.account ? ' · connected' : ''}
 							</p>
 							{#if user.banReason}
@@ -156,7 +156,7 @@
 						<td class="num px-3 py-3 text-ink-2">{user.chats}</td>
 						<td class="num px-3 py-3 text-ink-2">{user.files}</td>
 						<td class="num px-3 py-3 text-ink-2">{formatBytes(user.bytes)}</td>
-						<td class="num px-3 py-3 text-ink-3">{user.lastLoginAt ? user.lastLoginAt.slice(0, 10) : '—'}</td>
+						<td class="num px-3 py-3 text-ink-2">{user.lastLoginAt ? user.lastLoginAt.slice(0, 10) : '—'}</td>
 						<td class="px-4 py-3 text-right">
 							{#if user.bannedAt}
 								<button class="btn btn-ghost" disabled={busy} onclick={() => restore(user)}>

@@ -113,8 +113,7 @@
 
 	<main class="mx-auto grid w-full max-w-[76rem] gap-12 px-5 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16 lg:pt-10">
 		<section class="max-w-[27rem]">
-			<p class="text-[11px] font-semibold uppercase tracking-[0.18em] vault-quiet">Your account</p>
-			<h1 class="display mt-3 text-[clamp(2.3rem,4.4vw,3.1rem)] leading-[1.02]">
+			<h1 class="display text-[clamp(2.3rem,4.4vw,3.1rem)] leading-[1.02]">
 				{step === 'phone' ? 'Connect your Telegram' : step === 'code' ? 'Enter the code' : 'One more step'}
 			</h1>
 			<p class="mt-4 text-[14.5px] leading-[1.7] vault-quiet">

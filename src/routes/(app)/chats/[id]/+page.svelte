@@ -34,7 +34,7 @@
 
 {#if data.blocked}
 	<div class="mt-8 flex items-start gap-3 rounded-[12px] border border-rule bg-paper-2 px-5 py-6">
-		<Ban size={16} class="mt-0.5 shrink-0 text-ink-3" />
+		<Ban size={16} class="mt-0.5 shrink-0 text-ink-2" />
 		<div>
 			<p class="text-[14px] text-ink">This chat is unavailable</p>
 			<p class="mt-1 text-[12.5px] leading-relaxed text-ink-2">{data.blocked}</p>

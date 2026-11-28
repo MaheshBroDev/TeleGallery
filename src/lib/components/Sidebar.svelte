@@ -47,7 +47,7 @@
 	</div>
 
 	<nav class="mt-6 flex-1 px-3">
-		<p class="px-2 pb-2 text-[11.5px] font-medium text-ink-3">Library</p>
+		<p class="px-2 pb-2 text-[11.5px] font-medium text-ink-2">Library</p>
 		<div class="space-y-0.5">
 			{#each nav as item}
 				<a
@@ -81,7 +81,7 @@
 		>
 			<Settings size={14} strokeWidth={1.9} />
 			Settings
-			<span class="ml-auto flex items-center gap-1.5 text-[11px] text-ink-3">
+			<span class="ml-auto flex items-center gap-1.5 text-[11px] text-ink-2">
 				<span class="h-1.5 w-1.5 rounded-full {data.telegramConnected ? 'bg-success' : 'bg-warn'}"></span>
 				{data.telegramConnected ? 'Telegram' : 'Demo'}
 			</span>
@@ -97,7 +97,7 @@
 			{/if}
 			<div class="min-w-0 flex-1">
 				<p class="truncate text-[12.5px] font-medium text-ink">{name}</p>
-				<p class="truncate text-[11px] text-ink-3">{user.username ? '@' + user.username : 'Telegram'}</p>
+				<p class="truncate text-[11px] text-ink-2">{user.username ? '@' + user.username : 'Telegram'}</p>
 			</div>
 			<button class="icon-btn h-7 w-7" title="Log out" onclick={logout}><LogOut size={13} /></button>
 		</div>

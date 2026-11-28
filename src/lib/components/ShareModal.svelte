@@ -87,7 +87,7 @@
 			<div class="flex items-start justify-between border-b border-rule px-5 py-3">
 				<div class="min-w-0">
 					<h2 class="truncate font-display text-lg text-ink">Share “{file.name}”</h2>
-					<p class="mt-0.5 text-[11.5px] text-ink-3">Choose who can access this link</p>
+					<p class="mt-0.5 text-[11.5px] text-ink-2">Choose who can access this link</p>
 				</div>
 				<button class="icon-btn h-7 w-7" onclick={() => (drive.share = null)}><X size={13} /></button>
 			</div>
@@ -95,14 +95,14 @@
 			<div class="border-b border-rule px-5 py-4">
 				<div class="flex flex-wrap items-end gap-2">
 					<label class="flex-1">
-                        <span class="text-[11.5px] font-medium text-ink-3">Access</span>
+                        <span class="text-[11.5px] font-medium text-ink-2">Access</span>
                         <select class="input mt-1.5 h-9" bind:value={mode}>
                             <option value="anyone">Anyone with link</option>
                             <option value="approval">Approval required</option>
                         </select>
                     </label>
                     <label class="flex-1">
-						<span class="text-[11.5px] font-medium text-ink-3">Expires</span>
+						<span class="text-[11.5px] font-medium text-ink-2">Expires</span>
 						<select class="input mt-1.5 h-9" bind:value={days}>
 							<option value={0}>Never</option>
 							<option value={1}>In 1 day</option>
@@ -123,11 +123,11 @@
 
 			<div class="max-h-64 overflow-y-auto">
 				{#if loading}
-					<div class="grid place-items-center py-10 text-ink-3">
+					<div class="grid place-items-center py-10 text-ink-2">
 						<LoaderCircle size={16} class="animate-[spin_1s_linear_infinite]" />
 					</div>
 				{:else if !links.length}
-					<p class="px-5 py-8 text-center text-[12.5px] leading-6 text-ink-3">
+					<p class="px-5 py-8 text-center text-[12.5px] leading-6 text-ink-2">
 						No links yet. Create one and paste it anywhere.
 					</p>
 				{:else}
@@ -135,7 +135,7 @@
 						<div class="flex items-center gap-2 border-b border-rule px-5 py-2.5 last:border-0">
 							<div class="min-w-0 flex-1">
 								<p class="truncate text-[11.5px] text-ink-2">{absolute(link.url)}</p>
-								<p class="mt-0.5 text-[11.5px] text-ink-3">
+								<p class="mt-0.5 text-[11.5px] text-ink-2">
 									{#if !link.active}
 										<span class="text-danger">expired</span>
 									{:else if link.expiresAt}
@@ -167,7 +167,7 @@
 				{/if}
 			</div>
 
-			<p class="border-t border-rule px-5 py-2.5 text-[11px] leading-5 text-ink-3">
+			<p class="border-t border-rule px-5 py-2.5 text-[11px] leading-5 text-ink-2">
 				Approval links require a signed-in account. Revoke a link to remove access immediately.
 			</p>
 		</div>

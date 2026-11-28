@@ -145,7 +145,7 @@
 								{/if}
 							</p>
 						</div>
-						<ChevronRight size={15} class="shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" />
+						<ChevronRight size={15} class="shrink-0 text-ink-2 transition-transform group-hover:translate-x-0.5" />
 					</a>
 				{/if}
 			</li>

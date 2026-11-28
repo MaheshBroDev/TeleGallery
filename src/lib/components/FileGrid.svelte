@@ -32,7 +32,7 @@
 					<div class="flex items-start justify-between gap-2 px-3 py-2.5">
 						<div class="min-w-0">
 							<p class="truncate text-[12.5px] font-medium text-ink">{file.name}</p>
-							<p class="mt-0.5 text-[11px] text-ink-3">
+							<p class="mt-0.5 text-[11px] text-ink-2">
 								{file.kind === 'folder' ? 'Folder' : formatBytes(file.size)}
 							</p>
 						</div>
@@ -88,7 +88,7 @@
 				<span class="hidden text-[11.5px] text-ink-2 num sm:block">
 					{file.kind === 'folder' ? '' : formatBytes(file.size)}
 				</span>
-				<span class="hidden text-[11.5px] text-ink-3 sm:block">{formatDate(file.createdAt)}</span>
+				<span class="hidden text-[11.5px] text-ink-2 sm:block">{formatDate(file.createdAt)}</span>
 
 				<button
 					class="icon-btn h-6 w-6 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
