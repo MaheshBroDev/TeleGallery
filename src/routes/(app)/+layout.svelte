@@ -2,7 +2,7 @@
 	import Logo from '#lib/components/Logo.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import { page } from '$app/state';
-	import { MessagesSquare, Star, HardDrive, LogOut } from 'lucide-svelte';
+	import { MessagesSquare, Star, HardDrive, LogOut, ShieldCheck } from 'lucide-svelte';
 
 	let { data, children } = $props();
 
@@ -22,7 +22,8 @@
 	const nav = $derived([
 		{ href: '/chats', label: 'Chats', icon: MessagesSquare, count: data.chats },
 		{ href: '/saved', label: 'Saved', icon: Star, count: data.saved },
-		{ href: '/drive', label: 'Drive', icon: HardDrive, count: null }
+		{ href: '/drive', label: 'Drive', icon: HardDrive, count: null },
+		...(data.isAdmin ? [{ href: '/admin', label: 'Admin', icon: ShieldCheck, count: null }] : [])
 	]);
 	const isActive = (href) => page.url.pathname === href || page.url.pathname.startsWith(href + '/');
 

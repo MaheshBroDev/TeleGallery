@@ -115,7 +115,11 @@ for (const [table, column, type] of [
 	['sessions', 'user_agent', 'TEXT'],
 	['sessions', 'ip', 'TEXT'],
 	['sessions', 'last_seen_at', 'TEXT'],
-	['files', 'mime_hint', 'TEXT']
+	['files', 'mime_hint', 'TEXT'],
+	['users', 'role', "TEXT NOT NULL DEFAULT 'user'"],
+	['users', 'banned_at', 'TEXT'],
+	['users', 'ban_reason', 'TEXT'],
+	['audit_log', 'subject_user_id', 'INTEGER']
 ]) {
 	const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
 	if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);

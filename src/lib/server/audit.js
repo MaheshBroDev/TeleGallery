@@ -7,12 +7,20 @@ import { db, nowIso } from './db.js';
  * Actions are dotted verbs: auth.login, import, upload, download, rename, move,
  * star, trash, restore, purge, share.create, share.revoke, session.revoke.
  */
-export function record({ userId, action, targetId = null, targetName = null, detail = null, ip = null }) {
+export function record({
+	userId,
+	action,
+	targetId = null,
+	targetName = null,
+	detail = null,
+	ip = null,
+	subjectUserId = null
+}) {
 	if (!userId || !action) return;
 	db.prepare(
-		`INSERT INTO audit_log (user_id, action, target_id, target_name, detail, ip, created_at)
-		 VALUES (?,?,?,?,?,?,?)`
-	).run(userId, action, targetId, targetName, detail, ip, nowIso());
+		`INSERT INTO audit_log (user_id, action, target_id, target_name, detail, ip, created_at, subject_user_id)
+		 VALUES (?,?,?,?,?,?,?,?)`
+	).run(userId, action, targetId, targetName, detail, ip, nowIso(), subjectUserId);
 }
 
 export function list(userId, { action = null, limit = 100, offset = 0 } = {}) {

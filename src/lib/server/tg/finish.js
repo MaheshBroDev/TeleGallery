@@ -1,6 +1,7 @@
-import { upsertUser, createSession, rememberAccount, SESSION_COOKIE, MAX_AGE } from '../auth.js';
+import { upsertUser, createSession, rememberAccount, SESSION_COOKIE, MAX_AGE, banState } from '../auth.js';
 import { saveAccount } from './store.js';
 import { seal } from './crypto.js';
+import { TgError } from './errors.js';
 
 export function finishSignIn(event, { provider, phone, session: sessionString, profile }) {
 	const displayName = String(profile?.displayName || 'Telegram user').trim();
@@ -19,6 +20,9 @@ export function finishSignIn(event, { provider, phone, session: sessionString, p
 		phone,
 		profile: { ...profile, displayName }
 	});
+	if (banState(userId).banned) {
+		throw new TgError('This account is suspended.', { status: 403, code: 'suspended' });
+	}
 	const { id, expires } = createSession(userId, {
 		userAgent: event.request.headers.get('user-agent'),
 		ip: event.getClientAddress?.() ?? null

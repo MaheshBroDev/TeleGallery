@@ -54,6 +54,17 @@ export const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE || 4 * 1024 * 1024
 export const CHUNK_SIZE = Number(process.env.TELEGRAM_CHUNK_SIZE || 8 * 1024 * 1024);
 export const SITE_NAME = process.env.SITE_NAME || 'TeleDrive';
 export const SESSION_DAYS = 30;
+export const ADMIN_TG_IDS = String(process.env.ADMIN_TG_IDS || '')
+	.split(',')
+	.map((id) => id.trim())
+	.filter(Boolean);
+
+/** Accepts either the stored id (tg:gramjs:123) or the bare Telegram id (123). */
+export function matchesAdminId(tgId) {
+	if (!tgId) return false;
+	const bare = String(tgId).split(':').pop();
+	return ADMIN_TG_IDS.includes(String(tgId)) || ADMIN_TG_IDS.includes(bare);
+}
 
 export const telegramEnabled = Boolean(BOT_TOKEN);
 /** Telegram logins through the official widget need a public domain configured in BotFather. */

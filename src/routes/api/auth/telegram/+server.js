@@ -1,4 +1,4 @@
-import { upsertUser, createSession, SESSION_COOKIE, rememberAccount } from '#lib/server/auth.js';
+import { upsertUser, createSession, SESSION_COOKIE, rememberAccount, banState } from '#lib/server/auth.js';
 import { verifyTelegramAuth } from '#lib/server/telegram.js';
 import { record } from '#lib/server/audit.js';
 import { json } from '#lib/server/http.js';
@@ -13,6 +13,7 @@ function signIn(event, tgUser) {
 		photoUrl: tgUser.photo_url ?? null,
 		language: tgUser.language_code ?? null
 	});
+	if (banState(userId).banned) return false;
 	record({
 		userId,
 		action: 'auth.login',
@@ -31,6 +32,7 @@ function signIn(event, tgUser) {
 		secure: event.url.protocol === 'https:',
 		expires
 	});
+	return true;
 }
 
 function redirectTo(target, extra = '') {
@@ -48,7 +50,7 @@ export async function GET(event) {
 	const params = Object.fromEntries(event.url.searchParams);
 	const verified = verifyTelegramAuth(params);
 	if (!verified) return redirectTo('/login', '?error=invalid_signature');
-	signIn(event, verified);
+	if (!signIn(event, verified)) return redirectTo('/login', '?error=suspended');
 	const next = event.cookies.get('tg_login_next');
 	event.cookies.delete('tg_login_next', { path: '/' });
 	return redirectTo(next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/drive');

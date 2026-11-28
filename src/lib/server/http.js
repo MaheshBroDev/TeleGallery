@@ -1,10 +1,26 @@
 import { getSessionUser, SESSION_COOKIE } from './auth.js';
+import { isAdmin } from './admin.js';
 
 /** Resolve the signed-in user for a request, throwing a 401 JSON response when absent. */
 export function requireUser(event) {
 	const user = getSessionUser(event.cookies.get(SESSION_COOKIE));
 	if (!user) {
 		return { user: null, error: json({ error: 'Not authenticated' }, 401) };
+	}
+	if (user.bannedAt) {
+		return {
+			user: null,
+			error: json({ error: 'This account is suspended.', code: 'suspended' }, 403)
+		};
+	}
+	return { user, error: null };
+}
+
+export function requireAdmin(event) {
+	const { user, error } = requireUser(event);
+	if (error) return { user: null, error };
+	if (!isAdmin(user)) {
+		return { user: null, error: json({ error: 'That page does not exist.' }, 404) };
 	}
 	return { user, error: null };
 }

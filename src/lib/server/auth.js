@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { db, nowIso } from './db.js';
+import { matchesAdminId } from './config.js';
 import { SESSION_DAYS } from './config.js';
 
 export const SESSION_COOKIE = 'tg_session';
@@ -35,6 +36,9 @@ export function getSessionUser(sessionId) {
 			photoUrl: row.photo_url,
 			language: row.language,
 			isDemo: Boolean(row.is_demo),
+			role: row.role || 'user',
+			bannedAt: row.banned_at || null,
+			banReason: row.ban_reason || null,
 			createdAt: row.created_at
 		};
 	} catch {
@@ -43,6 +47,11 @@ export function getSessionUser(sessionId) {
 }
 
 /** Describe a user agent in the few words a person would use for their own device. */
+export function banState(userId) {
+	const row = db.prepare('SELECT banned_at, ban_reason FROM users WHERE id = ?').get(userId);
+	return row?.banned_at ? { banned: true, reason: row.ban_reason } : { banned: false, reason: null };
+}
+
 export function describeDevice(userAgent = '') {
 	const ua = userAgent || '';
 	const browser = /Edg\//.test(ua)
@@ -132,20 +141,41 @@ export function initials(user) {
 
 /** Upsert a telegram (or demo) account and return the internal user row id. */
 export function upsertUser({ tgId, username, firstName, lastName, photoUrl, language, isDemo = false }) {
+	const role = tgId && matchesAdminId(tgId) ? 'admin' : null;
 	const existing = tgId ? db.prepare('SELECT * FROM users WHERE tg_id = ?').get(String(tgId)) : null;
 	if (existing) {
 		db.prepare(
 			`UPDATE users SET username=?, first_name=?, last_name=?, photo_url=COALESCE(?, photo_url),
-			 language=COALESCE(?, language), last_login_at=? WHERE id=?`
-		).run(username ?? null, firstName ?? null, lastName ?? null, photoUrl ?? null, language ?? null, nowIso(), existing.id);
+			 language=COALESCE(?, language), last_login_at=?, role=COALESCE(?, role) WHERE id=?`
+		).run(
+			username ?? null,
+			firstName ?? null,
+			lastName ?? null,
+			photoUrl ?? null,
+			language ?? null,
+			nowIso(),
+			role,
+			existing.id
+		);
 		return existing.id;
 	}
 	const info = db
 		.prepare(
-			`INSERT INTO users (tg_id, username, first_name, last_name, photo_url, language, is_demo, created_at, last_login_at)
-			 VALUES (?,?,?,?,?,?,?,?,?)`
+			`INSERT INTO users (tg_id, username, first_name, last_name, photo_url, language, is_demo, created_at, last_login_at, role)
+			 VALUES (?,?,?,?,?,?,?,?,?,?)`
 		)
-		.run(tgId ?? null, username ?? null, firstName ?? null, lastName ?? null, photoUrl ?? null, language ?? null, isDemo ? 1 : 0, nowIso(), nowIso());
+		.run(
+			tgId ?? null,
+			username ?? null,
+			firstName ?? null,
+			lastName ?? null,
+			photoUrl ?? null,
+			language ?? null,
+			isDemo ? 1 : 0,
+			nowIso(),
+			nowIso(),
+			role || 'user'
+		);
 	return Number(info.lastInsertRowid);
 }
 
