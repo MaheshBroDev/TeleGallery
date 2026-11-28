@@ -127,6 +127,18 @@ for (const [table, column, type] of [
 
 db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);');
 
+db.exec(`CREATE TABLE IF NOT EXISTS api_tokens (
+	id TEXT PRIMARY KEY,
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	name TEXT,
+	hash TEXT NOT NULL UNIQUE,
+	prefix TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	last_used_at TEXT,
+	revoked_at TEXT
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id, created_at DESC);');
+
 db.exec(`CREATE TABLE IF NOT EXISTS metrics_daily (
 	day TEXT NOT NULL,
 	name TEXT NOT NULL,
