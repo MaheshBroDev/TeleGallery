@@ -1,0 +1,168 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish (e.g. v1.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Resolve version
+        id: meta
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build the production image
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          docker build \
+            --label "org.opencontainers.image.title=TeleDrive" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            -t "teledrive:$VERSION" .
+
+      - name: Export the image for offline installs
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          docker save "teledrive:$VERSION" | gzip -9 > "teledrive-$VERSION-image.tar.gz"
+          ls -lh "teledrive-$VERSION-image.tar.gz"
+
+      - name: Package the CLI
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          mkdir -p "dist/teledrive-$VERSION"
+          cp cli/teledrive.mjs "dist/teledrive-$VERSION/"
+          cat > "dist/teledrive-$VERSION/README.md" <<'EOF'
+          # TeleDrive CLI
+
+          Zero dependencies. Needs Node 18 or newer.
+
+              node teledrive.mjs login --token tgd_... --base https://your-drive.example
+              node teledrive.mjs ls
+              node teledrive.mjs put ./file.zip
+              node teledrive.mjs get <id> ./file.zip
+              node teledrive.mjs sync ./photos --delete
+
+          The normal install is the app's own installer:
+
+              curl -fsSL https://your-drive.example/install.sh | bash -s -- --token tgd_...
+          EOF
+          tar -C dist -czf "teledrive-$VERSION-cli.tar.gz" "teledrive-$VERSION"
+
+      - name: Checksums
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: sha256sum teledrive-*.tar.gz > SHA256SUMS
+
+      - name: Write release notes
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          {
+            printf 'Prebuilt artifacts for TeleDrive %s. The source is private.\n\n' "$VERSION"
+            printf '```bash\n'
+            printf 'docker load < teledrive-%s-image.tar.gz\n' "$VERSION"
+            printf 'docker run -d --name teledrive -p 3000:3000 -v teledrive-data:/data --env-file .env teledrive:%s\n' "$VERSION"
+            printf '```\n\n'
+            printf 'Or pull the image: `docker pull ghcr.io/maheshbrodev/teledrive:%s`.\n' "$VERSION"
+            printf 'Verify downloads with `sha256sum -c SHA256SUMS`.\n\n'
+            printf -- '---\n\n'
+            awk -v v="$VERSION" '
+              /^## / {
+                if (index($0, "## " v) == 1) { p = 1; print; next }
+                else if (p) exit
+              }
+              p
+            ' CHANGELOG.md
+          } > NOTES.md
+          cat NOTES.md
+
+      - name: Publish the container image
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          REGISTRY_OWNER: ${{ github.repository_owner }}
+        run: |
+          IMAGE="ghcr.io/$(printf '%s' "$REGISTRY_OWNER" | tr '[:upper:]' '[:lower:]')/teledrive"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "teledrive:$VERSION" "$IMAGE:$VERSION"
+          docker tag "teledrive:$VERSION" "$IMAGE:latest"
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"
+
+      - name: Publish the private release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          REPO="$GITHUB_REPOSITORY"
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" teledrive-*.tar.gz SHA256SUMS --clobber -R "$REPO"
+            gh release edit "$TAG" --title "TeleDrive $VERSION" --notes-file NOTES.md -R "$REPO"
+          else
+            gh release create "$TAG" --title "TeleDrive $VERSION" --notes-file NOTES.md \
+              teledrive-*.tar.gz SHA256SUMS -R "$REPO"
+          fi
+
+      - name: Mirror the public release
+        env:
+          MIRROR_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          MIRROR_REPO: ${{ vars.RELEASES_REPO }}
+          MIRROR_OWNER: ${{ github.repository_owner }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if [ -z "$MIRROR_TOKEN" ]; then
+            echo "::warning::RELEASES_TOKEN is not set; the public mirror was skipped."
+            exit 0
+          fi
+          REPO="${MIRROR_REPO:-$(printf '%s' "$MIRROR_OWNER" | tr '[:upper:]' '[:lower:]')/TeleDrive-releases}"
+          export GH_TOKEN="$MIRROR_TOKEN"
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" teledrive-*.tar.gz SHA256SUMS --clobber -R "$REPO"
+            gh release edit "$TAG" --title "TeleDrive $VERSION" --notes-file NOTES.md -R "$REPO"
+          else
+            gh release create "$TAG" --title "TeleDrive $VERSION" --notes-file NOTES.md \
+              teledrive-*.tar.gz SHA256SUMS -R "$REPO"
+          fi

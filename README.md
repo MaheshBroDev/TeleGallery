@@ -8,6 +8,20 @@ The interface follows what is loosely called the **Fable 5.2** design direction:
 Landing page  →  Login with Telegram  →  File manager  →  Files live in Telegram
 ```
 
+## Download
+
+Prebuilt releases — the container image tarball, the CLI bundle and `SHA256SUMS` — are public:
+
+<https://github.com/MaheshBroDev/TeleDrive-releases/releases>
+
+The image is also on GHCR:
+
+```bash
+docker pull ghcr.io/maheshbrodev/teledrive:latest
+```
+
+The source repository is private; the public mirror carries only built artifacts and checksums.
+
 ## Features
 
 | | |
