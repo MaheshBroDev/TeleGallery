@@ -52,6 +52,28 @@ mirror repository to `MaheshBroDev/TeleDrive-releases`; set a repository variabl
 Without the secret the private release and the GHCR image still publish; only the public mirror
 step is skipped (with a warning in the run log).
 
+## If Actions cannot start
+
+A run that ends in `startup_failure` with no jobs — even for a one-line probe workflow — is an
+account-level Actions restriction (most often the Actions/Packages storage quota), not a YAML
+error. Check <https://github.com/settings/billing> and clear old artifacts, caches, or packages.
+Until that is resolved, publish locally:
+
+```bash
+VERSION=1.1.0
+git worktree add /tmp/teledrive-$VERSION v$VERSION
+docker build -t teledrive:$VERSION /tmp/teledrive-$VERSION
+docker save teledrive:$VERSION | gzip -9 > teledrive-$VERSION-image.tar.gz
+# package the CLI and write notes as the workflow does
+sha256sum teledrive-*.tar.gz > SHA256SUMS
+gh release create v$VERSION -R MaheshBroDev/TeleDrive \
+  --title "TeleDrive $VERSION" --notes-file NOTES.md \
+  teledrive-*.tar.gz SHA256SUMS
+gh release create v$VERSION -R MaheshBroDev/TeleDrive-releases \
+  --title "TeleDrive $VERSION" --notes-file NOTES.md \
+  teledrive-*.tar.gz SHA256SUMS
+```
+
 ## Manual mirror
 
 If the workflow could not reach the mirror, publish by hand:
