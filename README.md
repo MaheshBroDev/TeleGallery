@@ -14,11 +14,8 @@ Prebuilt releases — the container image tarball, the CLI bundle and `SHA256SUM
 
 <https://github.com/MaheshBroDev/TeleDrive-releases/releases>
 
-The image is also on GHCR:
-
-```bash
-docker pull ghcr.io/maheshbrodev/teledrive:latest
-```
+The release carries the image as a tarball for `docker load`, the CLI bundle, and `SHA256SUMS`. The
+release workflow also targets `ghcr.io/maheshbrodev/teledrive` once Actions is available.
 
 The source repository is private; the public mirror carries only built artifacts and checksums.
 
