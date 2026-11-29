@@ -90,6 +90,9 @@ gh release create v1.1.0 -R MaheshBroDev/TeleDrive-releases \
 The first push creates the GHCR package as private because it comes from a private repository.
 Set it public once:
 
+The local fallback above does not push the image: the current `gh` login needs the `write:packages`
+scope for that. The tag workflow uses the job's `GITHUB_TOKEN`, which already has `packages: write`.
+
 <https://github.com/users/MaheshBroDev/packages/container/teledrive/settings>
 
 After that, `docker pull ghcr.io/maheshbrodev/teledrive:latest` works without a GitHub login.
