@@ -6,6 +6,17 @@ const sources = new Map();
 const paused = new Set();
 const waiters = new Map();
 const STORAGE_KEY = 'teledrive.pending.uploads';
+const FINGERPRINT_BYTES = 1024 * 1024;
+
+async function fingerprintOf(file) {
+	try {
+		const buffer = await file.slice(0, Math.min(file.size, FINGERPRINT_BYTES)).arrayBuffer();
+		const digest = await crypto.subtle.digest('SHA-256', buffer);
+		return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+	} catch {
+		return null;
+	}
+}
 
 function readPending() {
 	if (typeof localStorage === 'undefined') return [];
@@ -78,6 +89,7 @@ class Uploader {
 					parentId: row.parentId ?? null,
 					lastModified: remembered?.lastModified ?? null,
 					sourceName: remembered?.sourceName ?? row.name,
+					fingerprint: remembered?.fingerprint ?? row.fingerprint ?? null,
 					totalParts: row.totalParts,
 					received: row.received
 				};
@@ -120,9 +132,7 @@ class Uploader {
 
 	async resumeWithFile(file, entry) {
 		if (!file || !entry) return;
-		const sizeMatches = file.size === entry.size;
-		const timeMatches = !entry.lastModified || file.lastModified === entry.lastModified;
-		if (!sizeMatches || !timeMatches) {
+		if (file.size !== entry.size) {
 			toasts.error(`Choose the same ${entry.name} (${entry.size} bytes) to resume.`);
 			return;
 		}
@@ -138,6 +148,18 @@ class Uploader {
 			}
 		} catch {
 			toasts.error('Could not reach the drive to resume.');
+			return;
+		}
+
+		const expected = status.fingerprint || entry.fingerprint;
+		if (expected) {
+			const actual = await fingerprintOf(file);
+			if (!actual || actual !== expected) {
+				toasts.error('That is a different file. Choose the original file to resume.');
+				return;
+			}
+		} else if (!entry.lastModified || file.lastModified !== entry.lastModified) {
+			toasts.error('That file has no fingerprint and does not match the original. Choose the original file.');
 			return;
 		}
 
@@ -168,11 +190,15 @@ class Uploader {
 	}
 
 	pause(id) {
+		const item = this.items.find((current) => current.id === id);
+		if (!item || (item.status !== 'uploading' && item.status !== 'queued')) return;
 		paused.add(id);
-		this.items = this.items.map((item) => (item.id === id ? { ...item, status: 'paused' } : item));
+		this.items = this.items.map((current) => (current.id === id ? { ...current, status: 'paused' } : current));
 	}
 
 	resume(id) {
+		const item = this.items.find((current) => current.id === id);
+		if (!item || item.status !== 'paused') return;
 		paused.delete(id);
 		const wake = waiters.get(id);
 		waiters.delete(id);
@@ -219,6 +245,7 @@ class Uploader {
 			let received = have.size;
 
 			if (!target) {
+				const fingerprint = await fingerprintOf(file);
 				const initRes = await fetch('/api/upload/init', {
 					method: 'POST',
 					headers: { 'content-type': 'application/json' },
@@ -226,7 +253,8 @@ class Uploader {
 						name: item.name,
 						size: item.size,
 						mime: file.type || 'application/octet-stream',
-						parentId
+						parentId,
+						fingerprint
 					})
 				});
 				const init = await initRes.json();
@@ -235,7 +263,7 @@ class Uploader {
 				target = init.id;
 				size = init.chunkSize;
 				total = Math.max(1, Math.ceil(item.size / size));
-				patch({ name: init.name });
+				patch({ fileId: target, name: init.name });
 				this.#savePending({
 					fileId: target,
 					name: init.name,
@@ -243,6 +271,7 @@ class Uploader {
 					parentId,
 					lastModified: file.lastModified,
 					sourceName: file.name,
+					fingerprint,
 					totalParts: total,
 					received: 0
 				});

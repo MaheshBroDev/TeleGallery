@@ -113,6 +113,7 @@ export async function finalizeUpload(event, fileId) {
 	const user = event.locals.user;
 	const row = db.prepare('SELECT * FROM files WHERE id = ? AND user_id = ?').get(fileId, user.id);
 	if (!row) return { error: 'Upload not found', status: 404 };
+	if (row.storage !== 'pending') return { error: 'That upload is already finished', status: 409 };
 
 	const parts = partsOf(fileId);
 	const totalParts = Math.max(1, Math.ceil((row.size || 0) / MAX_CHUNK_BYTES));

@@ -197,13 +197,20 @@ function form_(obj) {
 /** Download a single telegram chunk into the local blob cache and return the path. */
 export async function cacheChunk(part, destPath) {
 	const stream = await downloadChunk(part);
-	await new Promise((resolve, reject) => {
-		const out = fs.createWriteStream(destPath);
-		stream.pipe(out);
-		out.on('finish', resolve);
-		out.on('error', reject);
-		stream.on('error', reject);
-	});
+	const tmp = `${destPath}.${process.pid}-${crypto.randomBytes(4).toString('hex')}.tmp`;
+	try {
+		await new Promise((resolve, reject) => {
+			const out = fs.createWriteStream(tmp);
+			stream.pipe(out);
+			out.on('finish', resolve);
+			out.on('error', reject);
+			stream.on('error', reject);
+		});
+		fs.renameSync(tmp, destPath);
+	} catch (error) {
+		fs.rm(tmp, { force: true }, () => {});
+		throw error;
+	}
 	return destPath;
 }
 

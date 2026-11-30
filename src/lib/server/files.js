@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, nowIso } from './db.js';
-import { BLOB_DIR, CHUNK_SIZE } from './config.js';
+import { BLOB_DIR, CHUNK_SIZE, PENDING_TTL_MS } from './config.js';
 import { deleteMessages } from './telegram.js';
 
 export function newId() {
@@ -64,7 +64,8 @@ export function listPending(userId) {
 		.map((row) => ({
 			...toFile(row),
 			totalParts: totalPartsFor(row.size),
-			received: partsOf(row.id).length
+			received: partsOf(row.id).length,
+			fingerprint: row.upload_fingerprint
 		}));
 }
 
@@ -79,6 +80,7 @@ export function uploadStatus(userId, fileId) {
 		parentId: row.parent_id,
 		totalParts: totalPartsFor(row.size),
 		chunkSize: CHUNK_SIZE,
+		fingerprint: row.upload_fingerprint,
 		parts: partsOf(row.id).map((part) => ({ index: part.idx, size: part.size }))
 	};
 }
@@ -151,14 +153,24 @@ export function uniqueName(userId, parentId, name) {
 	return ensureUniqueName(userId, parentId, sanitizeName(name) || 'Untitled');
 }
 
-export function initUpload(userId, { parentId, name, size, mime, totalParts }) {
+export function initUpload(userId, { parentId, name, size, mime, totalParts, fingerprint }) {
 	const clean = uniqueName(userId, parentId ?? null, name || 'Untitled');
 	const id = newId();
 	const now = nowIso();
 	db.prepare(
-		`INSERT INTO files (id, user_id, parent_id, name, kind, size, mime, storage, created_at, updated_at)
-		 VALUES (?,?,?,?,'file',?,?, 'pending', ?, ?)`
-	).run(id, userId, parentId ?? null, clean, Number(size) || 0, mime || 'application/octet-stream', now, now);
+		`INSERT INTO files (id, user_id, parent_id, name, kind, size, mime, upload_fingerprint, storage, created_at, updated_at)
+		 VALUES (?,?,?,?,'file',?,?,?, 'pending', ?, ?)`
+	).run(
+		id,
+		userId,
+		parentId ?? null,
+		clean,
+		Number(size) || 0,
+		mime || 'application/octet-stream',
+		fingerprint || null,
+		now,
+		now
+	);
 	return { id, name: clean, totalParts: Math.max(1, Number(totalParts) || 1) };
 }
 
@@ -285,18 +297,13 @@ export function listTrash(userId) {
 export async function purgeFile(userId, fileId, { remove = deleteMessages } = {}) {
 	const ids = [fileId, ...descendants(userId, fileId)];
 	const failures = [];
+	const localBlobs = [];
 
 	for (const id of ids) {
 		const parts = partsOf(id);
 		const byChat = new Map();
 		for (const part of parts) {
-			if (part.blob_path) {
-				try {
-					fs.unlinkSync(part.blob_path);
-				} catch {
-					/* already gone */
-				}
-			}
+			if (part.blob_path) localBlobs.push(part.blob_path);
 			if (part.tg_chat_id && part.tg_message_id) {
 				const list = byChat.get(part.tg_chat_id) || [];
 				list.push(part.tg_message_id);
@@ -326,7 +333,37 @@ export async function purgeFile(userId, fileId, { remove = deleteMessages } = {}
 		for (const id of ids) db.prepare('DELETE FROM files WHERE id = ? AND user_id = ?').run(id, userId);
 	});
 	tx();
+	for (const blob of localBlobs) {
+		try {
+			fs.unlinkSync(blob);
+		} catch {
+			/* already gone */
+		}
+	}
 	return { purged: true };
+}
+
+export async function sweepPendingUploads(maxAgeMs = PENDING_TTL_MS) {
+	const cutoff = new Date(Date.now() - maxAgeMs).toISOString();
+	const rows = db
+		.prepare("SELECT id, user_id FROM files WHERE storage = 'pending' AND updated_at < ?")
+		.all(cutoff);
+	let removed = 0;
+	for (const row of rows) {
+		const result = await purgeFile(row.user_id, row.id);
+		if (result.purged) removed += 1;
+	}
+	return removed;
+}
+
+let lastPendingSweep = 0;
+
+export function sweepPendingSometimes() {
+	if (Date.now() - lastPendingSweep < 3_600_000) return;
+	lastPendingSweep = Date.now();
+	sweepPendingUploads().catch((error) => {
+		console.error('[drive] pending sweep failed:', error?.message || error);
+	});
 }
 
 export async function emptyTrash(userId, options) {

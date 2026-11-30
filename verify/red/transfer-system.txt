@@ -1,0 +1,9 @@
+FAIL resume-parts-preserved: re-sending part 0 removed the later part (seeded defect: index-0 wipe restored)
+
+# Subtest: re-sending part 0 keeps the later parts
+not ok 2 - re-sending part 0 keeps the later parts
+    Expected values to be strictly equal:
+  name: 'AssertionError'
+  expected: 2
+  actual: 1
+# fail 1

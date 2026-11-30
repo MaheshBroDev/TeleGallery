@@ -116,6 +116,7 @@ for (const [table, column, type] of [
 	['sessions', 'ip', 'TEXT'],
 	['sessions', 'last_seen_at', 'TEXT'],
 	['files', 'mime_hint', 'TEXT'],
+	['files', 'upload_fingerprint', 'TEXT'],
 	['users', 'role', "TEXT NOT NULL DEFAULT 'user'"],
 	['users', 'banned_at', 'TEXT'],
 	['users', 'ban_reason', 'TEXT'],

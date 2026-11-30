@@ -129,6 +129,8 @@ export async function directTelegramUrl(fileRow, { getFilePath }) {
 	}
 }
 
+const inflight = new Map();
+
 async function resolvePartPath(part, fileId) {
 	if (part.blob_path && assertPathInside(BLOB_DIR, part.blob_path) && fs.existsSync(part.blob_path)) {
 		return part.blob_path;
@@ -139,16 +141,30 @@ async function resolvePartPath(part, fileId) {
 	try {
 		if (fs.existsSync(dest) && fs.statSync(dest).size === part.size) {
 			fs.utimesSync(dest, new Date(), new Date());
+			hold(dest);
 			return dest;
 		}
 	} catch {
 	}
 
+	const existing = inflight.get(dest);
+	if (existing) {
+		await existing;
+		hold(dest);
+		return dest;
+	}
+
+	hold(dest);
+	const job = cacheChunk(part, dest);
+	inflight.set(dest, job);
 	try {
-		await cacheChunk(part, dest);
+		await job;
 	} catch (err) {
+		release(dest);
 		fs.rm(dest, { force: true }, () => {});
 		throw err;
+	} finally {
+		inflight.delete(dest);
 	}
 	sweepCache();
 	return dest;

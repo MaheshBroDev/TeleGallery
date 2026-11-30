@@ -146,7 +146,7 @@ Uploads are chunked and resumable. The browser keeps a pending summary; after a 
 
 Downloads stream from Telegram. A part with no storage reference answers `502` before the body, and a full download uses chunked framing so a mid-stream failure cannot look like a complete short file. Ranges still answer `206` with a `content-range`; `HEAD` still gives the metadata.
 
-Downloaded parts are cached in `DATA_DIR/cache`, apart from permanent local uploads in `DATA_DIR/blobs`. `CACHE_MAX_BYTES` and `CACHE_TTL_MS` bound it, and a part being read is never evicted.
+Downloaded parts are cached in `DATA_DIR/cache`, apart from permanent local uploads in `DATA_DIR/blobs`. `CACHE_MAX_BYTES` and `CACHE_TTL_MS` bound it, and a part being read is never evicted. An abandoned pending upload is swept after `PENDING_TTL_MS`, seven days by default.
 
 Purging a file waits for Telegram's `deleteMessages`. If Telegram refuses, the row stays and the API answers `502` so the delete can be retried; moving a file to trash does not touch Telegram.
 
@@ -166,6 +166,7 @@ Purging a file waits for Telegram's `deleteMessages`. If Telegram refuses, the r
 | `TELEGRAM_CHUNK_SIZE` | 8 MB | Part size for Telegram documents; keep one part inside your proxy's read timeout. |
 | `CACHE_MAX_BYTES` | 2 GiB | Cap for downloaded Telegram parts in `DATA_DIR/cache`; the oldest parts are evicted first. |
 | `CACHE_TTL_MS` | 604800000 | Age after which a cached part is evicted. |
+| `PENDING_TTL_MS` | 604800000 | Age after which an abandoned pending upload is swept. |
 
 ## Design system
 

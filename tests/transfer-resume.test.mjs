@@ -24,13 +24,14 @@ function makeUser() {
 	return { id, tgId: `chat-${id}` };
 }
 
-function makeUpload(user, { name = 'resume.bin', size = 8 } = {}) {
+function makeUpload(user, { name = 'resume.bin', size = 8, fingerprint = null } = {}) {
 	return files.initUpload(user.id, {
 		parentId: null,
 		name,
 		size,
 		mime: 'application/octet-stream',
-		totalParts: Math.ceil(size / 4)
+		totalParts: Math.ceil(size / 4),
+		fingerprint
 	});
 }
 
@@ -112,5 +113,66 @@ test('purge keeps the row when Telegram refuses and removes it when it succeeds'
 
 	const removed = await files.purgeFile(user.id, created.id, { remove: async () => true });
 	assert.equal(removed.purged, true);
+	assert.equal(files.getFile(user.id, created.id), null);
+});
+
+test('status and pending list carry the content fingerprint', async () => {
+	const user = makeUser();
+	const created = makeUpload(user, { fingerprint: 'abc123' });
+	assert.equal(files.uploadStatus(user.id, created.id).fingerprint, 'abc123');
+	assert.equal(files.listPending(user.id)[0].fingerprint, 'abc123');
+});
+
+test('a part whose size differs from the declared slice is rejected', async () => {
+	const user = makeUser();
+	const created = makeUpload(user);
+	const result = await chunk(user, created.id, 0, 1, 3);
+	assert.equal(result.status, 400);
+	assert.match(result.error, /expected 4/);
+});
+
+test('another user cannot see or resume the upload', async () => {
+	const user = makeUser();
+	const created = makeUpload(user);
+	await chunk(user, created.id, 0);
+	const other = makeUser();
+	assert.equal(files.uploadStatus(other.id, created.id), null);
+	assert.equal(files.pendingUpload(other.id, created.id), null);
+});
+
+test('a refused Telegram delete keeps the local blob', async () => {
+	const user = makeUser();
+	const created = files.initUpload(user.id, {
+		parentId: null,
+		name: 'mixed.bin',
+		size: 8,
+		mime: 'application/octet-stream',
+		totalParts: 2
+	});
+	const blob = files.blobPath({ idx: 0 }, created.id);
+	fs.writeFileSync(blob, Buffer.from('abcd'));
+	files.addPart(created.id, 0, { size: 4, blobPath: blob });
+	files.addPart(created.id, 1, { size: 4, tgChatId: '-100', tgMessageId: 7 });
+	files.completeUpload(created.id);
+
+	const refused = await files.purgeFile(user.id, created.id, { remove: async () => false });
+	assert.equal(refused.purged, false);
+	assert.equal(fs.existsSync(blob), true);
+
+	const removed = await files.purgeFile(user.id, created.id, { remove: async () => true });
+	assert.equal(removed.purged, true);
+	assert.equal(fs.existsSync(blob), false);
+});
+
+test('an abandoned pending upload is swept after its TTL', async () => {
+	const user = makeUser();
+	const created = makeUpload(user);
+	await chunk(user, created.id, 0);
+	db.prepare('UPDATE files SET updated_at = ? WHERE id = ?').run(
+		new Date(Date.now() - 60_000).toISOString(),
+		created.id
+	);
+	const removed = await files.sweepPendingUploads(1_000);
+	assert.ok(removed >= 1);
 	assert.equal(files.getFile(user.id, created.id), null);
 });

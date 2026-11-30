@@ -115,3 +115,21 @@ test('the cache evicts the oldest part and never a held one', async () => {
 	assert.ok(cacheUsage().bytes <= 1024);
 	release(held);
 });
+
+test('a blob path outside BLOB_DIR is not served', async () => {
+	const user = makeUser();
+	const outside = path.join(os.tmpdir(), `outside-${Date.now()}.part`);
+	fs.writeFileSync(outside, 'nope');
+	const created = files.initUpload(user.id, {
+		parentId: null,
+		name: 'outside.bin',
+		size: 4,
+		mime: 'application/octet-stream',
+		totalParts: 1
+	});
+	files.addPart(created.id, 0, { size: 4, blobPath: outside });
+	files.completeUpload(created.id);
+	const res = await get(files.getFile(user.id, created.id));
+	assert.equal(res.status, 502);
+	fs.rmSync(outside, { force: true });
+});
