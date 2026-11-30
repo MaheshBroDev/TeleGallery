@@ -1,0 +1,8 @@
+FAIL cache-bound: the oldest part was not evicted (seeded defect: sweep disabled)
+
+# Subtest: the cache evicts the oldest part and never a held one
+not ok 6 - the cache evicts the oldest part and never a held one
+  name: 'AssertionError'
+  expected: false
+  actual: true
+# fail 1
