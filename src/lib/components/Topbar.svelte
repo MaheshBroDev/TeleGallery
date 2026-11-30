@@ -25,22 +25,21 @@
 		timer = setTimeout(() => {
 			if (query.trim())
 				goto(`/drive/search?q=${encodeURIComponent(query.trim())}`, {
-					replaceState: true,
-					keepFocus: true,
-					noScroll: true
+					replace: true,
+					reset: false
 				});
-			else if (page.url.pathname === '/drive/search') goto('/drive', { replaceState: true, noScroll: true });
+			else if (page.url.pathname === '/drive/search') goto('/drive', { replace: true, reset: false });
 		}, 260);
 	}
 </script>
 
 <header class="flex h-16 shrink-0 items-center gap-3 border-b border-rule bg-paper/85 px-4 backdrop-blur-md sm:px-6">
-	<a href="/drive" class="lg:hidden"><Logo size={25} withText={false} /></a>
+	<a href="/drive" class="flex min-h-11 min-w-11 items-center justify-center lg:hidden"><Logo size={25} withText={false} /></a>
 
 	<div class="min-w-0 flex-1">
-		<h1 class="display truncate text-[1.15rem] leading-tight text-ink">{title}</h1>
+		<h1 class="display hidden truncate text-[1.15rem] leading-tight text-ink sm:block">{title}</h1>
 		{#if subtitle}
-			<p class="mt-0.5 truncate text-[11.5px] text-ink-2">{subtitle}</p>
+			<p class="mt-0.5 hidden truncate text-[12px] text-ink-2 min-[360px]:block">{subtitle}</p>
 		{/if}
 	</div>
 
@@ -63,10 +62,10 @@
 		{/if}
 	</div>
 
-	<div class="flex shrink-0 items-center gap-1.5">
+	<div class="ml-auto flex shrink-0 items-center gap-1.5">
 		<div class="hidden items-center gap-0.5 rounded-[9px] bg-paper-3 p-0.5 sm:flex">
 			<button
-				class="grid h-6 w-6 place-items-center rounded-[7px] transition-colors {view === 'list' ? 'bg-paper-2 text-ink shadow-sm'
+				class="grid h-6 w-6 place-items-center rounded-[7px] transition-colors max-lg:h-11 max-lg:w-11 {view === 'list' ? 'bg-paper-2 text-ink shadow-sm'
 					: 'text-ink-2 hover:text-ink'}"
 				onclick={() => (view = 'list')}
 				title="List view"
@@ -74,7 +73,7 @@
 				<Rows3 size={12} strokeWidth={2.1} />
 			</button>
 			<button
-				class="grid h-6 w-6 place-items-center rounded-[7px] transition-colors {view === 'grid' ? 'bg-paper-2 text-ink shadow-sm'
+				class="grid h-6 w-6 place-items-center rounded-[7px] transition-colors max-lg:h-11 max-lg:w-11 {view === 'grid' ? 'bg-paper-2 text-ink shadow-sm'
 					: 'text-ink-2 hover:text-ink'}"
 				onclick={() => (view = 'grid')}
 				title="Grid view"
@@ -99,9 +98,9 @@
 		{/if}
 
 		{#if showUpload}
-			<button class="btn btn-primary h-8 px-3 text-[12.5px]" onclick={onUpload}>
+			<button class="btn btn-primary h-8 px-3 text-[12.5px]" onclick={onUpload} aria-label="Upload">
 				<Upload size={13} strokeWidth={2.1} />
-				Upload
+				<span class="hidden sm:inline">Upload</span>
 			</button>
 		{/if}
 	</div>

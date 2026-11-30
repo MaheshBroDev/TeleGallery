@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/instrument-sans';
 
 /* ---------------------------------------------------------------------------
    TeleDrive — "thread" design system
@@ -8,8 +10,8 @@
 --------------------------------------------------------------------------- */
 
 @theme inline {
-	--font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
-	--font-display: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif;
+	--font-sans: 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+	--font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Instrument Sans Variable', system-ui, sans-serif;
 
 	--color-paper: var(--mist);
 	--color-paper-2: var(--shell);
@@ -236,6 +238,20 @@ body {
 	.icon-btn:hover {
 		background: var(--veil);
 		color: var(--ink);
+	}
+
+	@media (max-width: 1024px), (pointer: coarse) {
+		.btn {
+			min-width: 2.75rem;
+			min-height: 2.75rem;
+		}
+		.icon-btn {
+			min-width: 2.75rem;
+			min-height: 2.75rem;
+		}
+		.input {
+			min-height: 2.75rem;
+		}
 	}
 
 	.card {

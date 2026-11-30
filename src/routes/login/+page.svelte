@@ -48,12 +48,12 @@
 	<header class="mx-auto flex h-20 w-full max-w-[78rem] shrink-0 items-center justify-between px-6 sm:px-10">
 		<a
 			href="/"
-			class="flex items-center gap-2 text-[13px] text-ink-2 transition-colors hover:text-ink"
+			class="flex min-h-11 min-w-11 items-center justify-center gap-2 text-[13px] text-ink-2 transition-colors hover:text-ink"
 		>
 			<ArrowLeft size={14} strokeWidth={2} />
 			<span class="hidden sm:inline">Back</span>
 		</a>
-		<a href="/" aria-label="{data.siteName} home"><Logo /></a>
+		<a href="/" class="flex min-h-11 items-center" aria-label="{data.siteName} home"><Logo /></a>
 		<ThemeToggle />
 	</header>
 
@@ -87,7 +87,7 @@
 				{#if data.demoLogin}
 					<div class="my-6 flex items-center gap-3">
 						<span class="h-px flex-1 bg-rule"></span>
-						<span class="text-[11.5px] text-ink-2">or</span>
+						<span class="text-[12px] text-ink-2">or</span>
 						<span class="h-px flex-1 bg-rule"></span>
 					</div>
 					<button class="btn btn-ghost w-full py-3" onclick={demoLogin} disabled={busy}>
@@ -132,12 +132,12 @@
 	</main>
 
 	<footer
-		class="mx-auto flex w-full max-w-[78rem] shrink-0 items-center justify-between px-6 py-6 text-[11.5px] text-ink-2 sm:px-10"
+		class="mx-auto flex w-full max-w-[78rem] shrink-0 items-center justify-between px-6 py-6 text-[12px] text-ink-2 sm:px-10"
 	>
 		<span>{data.siteName}</span>
 		<span class="flex items-center gap-3">
-			<a href="/privacy" class="hover:text-ink">Privacy</a>
-			<a href="/terms" class="hover:text-ink">Terms</a>
+			<a href="/privacy" class="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">Privacy</a>
+			<a href="/terms" class="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">Terms</a>
 			<span>Private access</span>
 		</span>
 	</footer>

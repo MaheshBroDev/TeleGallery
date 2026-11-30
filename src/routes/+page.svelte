@@ -291,9 +291,9 @@
 		<div class="mx-auto flex w-full max-w-[76rem] flex-wrap items-center justify-between gap-3 px-6 py-6 text-[12px] text-ink-2 sm:px-8">
 			<p>{data.siteName}. One person per deployment.</p>
 			<nav class="flex items-center gap-5">
-				<a href="/privacy" class="underline-offset-4 hover:text-ink hover:underline">Privacy</a>
-				<a href="/terms" class="underline-offset-4 hover:text-ink hover:underline">Terms</a>
-				<a href="/login" class="underline-offset-4 hover:text-ink hover:underline">Sign in</a>
+				<a href="/privacy" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline">Privacy</a>
+				<a href="/terms" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline">Terms</a>
+				<a href="/login" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline">Sign in</a>
 			</nav>
 		</div>
 	</footer>

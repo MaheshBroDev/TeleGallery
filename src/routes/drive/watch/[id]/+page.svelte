@@ -65,7 +65,7 @@
 	$effect(() => {
 		const current = player.current;
 		if (current && current.id !== data.file.id && page.url.pathname.startsWith('/drive/watch/')) {
-			goto(`/drive/watch/${current.id}`, { replaceState: true, noScroll: true, keepFocus: true });
+			goto(`/drive/watch/${current.id}`, { replace: true, reset: false });
 		}
 	});
 

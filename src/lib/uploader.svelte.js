@@ -2,36 +2,104 @@ import { toasts } from './toast.svelte.js';
 import { humanError } from './drive.svelte.js';
 
 let seq = 0;
-/** Raw File objects are kept outside reactive state (File instances shouldn't be proxied). */
 const sources = new Map();
+const paused = new Set();
+const waiters = new Map();
+const STORAGE_KEY = 'teledrive.pending.uploads';
+
+function readPending() {
+	if (typeof localStorage === 'undefined') return [];
+	try {
+		const raw = localStorage.getItem(STORAGE_KEY);
+		const list = raw ? JSON.parse(raw) : [];
+		return Array.isArray(list) ? list.filter((entry) => entry && entry.fileId && entry.name) : [];
+	} catch {
+		return [];
+	}
+}
+
+function writePending(list) {
+	if (typeof localStorage === 'undefined') return;
+	try {
+		localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+	} catch {
+	}
+}
 
 class Uploader {
 	items = $state([]);
+	pending = $state([]);
 	open = $state(false);
 	#onComplete = null;
+	#restored = false;
 
 	get active() {
-		return this.items.filter((i) => i.status === 'uploading' || i.status === 'queued').length;
+		return this.items.filter((item) => item.status === 'uploading' || item.status === 'queued').length;
+	}
+	get pausedCount() {
+		return this.items.filter((item) => item.status === 'paused').length;
 	}
 	get totalProgress() {
-		const total = this.items.reduce((s, i) => s + i.size, 0);
-		const loaded = this.items.reduce((s, i) => s + i.loaded, 0);
+		const total = this.items.reduce((sum, item) => sum + item.size, 0);
+		const loaded = this.items.reduce((sum, item) => sum + item.loaded, 0);
 		return total ? Math.round((loaded / total) * 100) : 0;
+	}
+	get hasWork() {
+		return this.items.length > 0 || this.pending.length > 0;
 	}
 
 	onComplete(fn) {
 		this.#onComplete = fn;
 	}
 
-	clearFinished() {
-		for (const item of this.items) {
-			if (item.status !== 'uploading' && item.status !== 'queued') sources.delete(item.id);
+	async restore() {
+		if (this.#restored) return;
+		this.#restored = true;
+
+		const local = readPending();
+		const byId = new Map(local.map((entry) => [entry.fileId, entry]));
+		let server = null;
+		try {
+			const res = await fetch('/api/upload/pending');
+			if (res.ok) {
+				const body = await res.json();
+				server = Array.isArray(body.uploads) ? body.uploads : [];
+			}
+		} catch {
 		}
-		this.items = this.items.filter((i) => i.status === 'uploading' || i.status === 'queued');
-		if (!this.items.length) this.open = false;
+
+		if (server) {
+			this.pending = server.map((row) => {
+				const remembered = byId.get(row.id);
+				return {
+					fileId: row.id,
+					name: row.name,
+					size: row.size,
+					parentId: row.parentId ?? null,
+					lastModified: remembered?.lastModified ?? null,
+					sourceName: remembered?.sourceName ?? row.name,
+					totalParts: row.totalParts,
+					received: row.received
+				};
+			});
+		} else {
+			this.pending = local;
+		}
+		writePending(this.pending);
 	}
 
-	/** Queue files for chunked upload into the given folder. */
+	clearFinished() {
+		for (const item of this.items) {
+			if (item.status !== 'uploading' && item.status !== 'queued' && item.status !== 'paused') {
+				sources.delete(item.id);
+			}
+		}
+		this.items = this.items.filter(
+			(item) => item.status === 'uploading' || item.status === 'queued' || item.status === 'paused'
+		);
+		if (!this.hasWork) this.open = false;
+	}
+
 	async add(fileList, parentId = null) {
 		const files = Array.from(fileList || []);
 		if (!files.length) return;
@@ -47,56 +115,174 @@ class Uploader {
 		for (const item of batch) {
 			await this.#uploadOne(item, parentId);
 		}
-		if (this.items.every((i) => i.status === 'done' || i.status === 'error')) this.#onComplete?.();
+		if (this.items.every((item) => item.status === 'done' || item.status === 'error')) this.#onComplete?.();
 	}
 
-	async #uploadOne(item, parentId) {
-		const file = sources.get(item.id);
-		const patch = (data) => {
-			this.items = this.items.map((i) => (i.id === item.id ? { ...i, ...data } : i));
-		};
+	async resumeWithFile(file, entry) {
+		if (!file || !entry) return;
+		const sizeMatches = file.size === entry.size;
+		const timeMatches = !entry.lastModified || file.lastModified === entry.lastModified;
+		if (!sizeMatches || !timeMatches) {
+			toasts.error(`Choose the same ${entry.name} (${entry.size} bytes) to resume.`);
+			return;
+		}
+
+		let status;
 		try {
-			patch({ status: 'uploading' });
-			const initRes = await fetch('/api/upload/init', {
+			const res = await fetch(`/api/upload/status?fileId=${encodeURIComponent(entry.fileId)}`);
+			status = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				this.#dropPending(entry.fileId);
+				toasts.error(status.error || 'That pending upload is gone. Upload the file again.');
+				return;
+			}
+		} catch {
+			toasts.error('Could not reach the drive to resume.');
+			return;
+		}
+
+		const have = new Set((status.parts || []).map((part) => part.index));
+		const loaded = (status.parts || []).reduce((sum, part) => sum + part.size, 0);
+		const id = ++seq;
+		sources.set(id, file);
+		const item = {
+			id,
+			fileId: entry.fileId,
+			name: status.name || entry.name,
+			size: status.size ?? entry.size,
+			loaded,
+			status: 'uploading',
+			error: ''
+		};
+		this.items = [...this.items, item];
+		this.open = true;
+		await this.#uploadOne(item, entry.parentId, {
+			fileId: entry.fileId,
+			chunkSize: status.chunkSize,
+			totalParts: status.totalParts,
+			have
+		});
+		if (this.items.every((current) => current.status === 'done' || current.status === 'error')) {
+			this.#onComplete?.();
+		}
+	}
+
+	pause(id) {
+		paused.add(id);
+		this.items = this.items.map((item) => (item.id === id ? { ...item, status: 'paused' } : item));
+	}
+
+	resume(id) {
+		paused.delete(id);
+		const wake = waiters.get(id);
+		waiters.delete(id);
+		this.items = this.items.map((item) => (item.id === id ? { ...item, status: 'uploading' } : item));
+		wake?.();
+	}
+
+	async discard(entry) {
+		let body;
+		try {
+			const res = await fetch('/api/upload/abort', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					name: item.name,
-					size: item.size,
-					mime: file.type || 'application/octet-stream',
-					parentId
-				})
+				body: JSON.stringify({ fileId: entry.fileId })
 			});
-			const init = await initRes.json();
-			if (!initRes.ok) throw new Error(humanError(initRes.status, init.error));
+			body = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				toasts.error(body.error || 'Could not discard that upload.');
+				return;
+			}
+		} catch {
+			toasts.error('Could not reach the drive to discard that upload.');
+			return;
+		}
+		this.#dropPending(entry.fileId);
+		toasts.success('Pending upload discarded');
+	}
 
-			const { id: fileId, chunkSize } = init;
-			const total = Math.max(1, Math.ceil(item.size / chunkSize));
+	async #uploadOne(item, parentId, { fileId = null, chunkSize = null, totalParts = null, have = new Set() } = {}) {
+		const file = sources.get(item.id);
+		const patch = (data) => {
+			this.items = this.items.map((current) => (current.id === item.id ? { ...current, ...data } : current));
+		};
+		if (!file) {
+			patch({ status: 'error', error: 'That file is no longer in this tab. Resume it instead.' });
+			return;
+		}
+
+		try {
+			patch({ status: 'uploading' });
+			let target = fileId;
+			let size = chunkSize;
+			let total = totalParts;
+			let received = have.size;
+
+			if (!target) {
+				const initRes = await fetch('/api/upload/init', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({
+						name: item.name,
+						size: item.size,
+						mime: file.type || 'application/octet-stream',
+						parentId
+					})
+				});
+				const init = await initRes.json();
+				if (!initRes.ok) throw new Error(humanError(initRes.status, init.error));
+
+				target = init.id;
+				size = init.chunkSize;
+				total = Math.max(1, Math.ceil(item.size / size));
+				patch({ name: init.name });
+				this.#savePending({
+					fileId: target,
+					name: init.name,
+					size: item.size,
+					parentId,
+					lastModified: file.lastModified,
+					sourceName: file.name,
+					totalParts: total,
+					received: 0
+				});
+			}
 
 			for (let index = 0; index < total; index++) {
-				const start = index * chunkSize;
-				const blob = file.slice(start, Math.min(start + chunkSize, item.size));
-				await this.#sendChunkWithRetry(fileId, index, blob, (sent) => patch({ loaded: start + sent }));
+				if (have.has(index)) continue;
+				await this.#gate(item.id);
+				const start = index * size;
+				const blob = file.slice(start, Math.min(start + size, item.size));
+				await this.#sendChunkWithRetry(target, index, blob, (sent) => patch({ loaded: start + sent }));
+				received += 1;
 				patch({ loaded: Math.min(item.size, start + blob.size) });
+				this.#touchPending(target, { received });
 			}
 
 			const finishRes = await fetch('/api/upload/finish', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ fileId })
+				body: JSON.stringify({ fileId: target })
 			});
 			const done = await finishRes.json();
 			if (!finishRes.ok) throw new Error(humanError(finishRes.status, done.error));
 
-			patch({ status: 'done', loaded: item.size, fileId, name: done.file?.name || item.name });
+			this.#dropPending(target);
+			patch({ status: 'done', loaded: item.size, fileId: target, name: done.file?.name || item.name });
 			toasts.success(`${done.file?.name || item.name} uploaded`);
 		} catch (err) {
 			patch({ status: 'error', error: err.message || 'Upload failed' });
+			if (fileId) this.#touchPending(fileId, { error: err.message || 'Upload failed' });
 			toasts.error(`${item.name}: ${err.message || 'Upload failed'}`);
 		}
 	}
 
-	/** A chunk may be retried: the server replaces the part for a repeated index. */
+	async #gate(id) {
+		while (paused.has(id)) {
+			await new Promise((resolve) => waiters.set(id, resolve));
+		}
+	}
+
 	async #sendChunkWithRetry(fileId, index, blob, onProgress) {
 		let last;
 		for (let attempt = 0; attempt < 3; attempt++) {
@@ -116,7 +302,7 @@ class Uploader {
 			const xhr = new XMLHttpRequest();
 			xhr.open('POST', `/api/upload/chunk?fileId=${fileId}&index=${index}`);
 			xhr.setRequestHeader('content-type', 'application/octet-stream');
-			xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded);
+			xhr.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded);
 			xhr.onload = () => {
 				if (xhr.status >= 200 && xhr.status < 300) return resolve();
 				let message = '';
@@ -125,12 +311,33 @@ class Uploader {
 				} catch {
 					/* the response was not ours to read */
 				}
-				const retryable = xhr.status >= 500 || xhr.status === 408 || xhr.status === 429 || xhr.status === 499;
+				const retryable =
+					xhr.status >= 500 || xhr.status === 408 || xhr.status === 429 || xhr.status === 499;
 				reject(Object.assign(new Error(humanError(xhr.status, message)), { retryable }));
 			};
-			xhr.onerror = () => reject(Object.assign(new Error('The connection dropped. Trying again.'), { retryable: true }));
+			xhr.onerror = () =>
+				reject(Object.assign(new Error('The connection dropped. Trying again.'), { retryable: true }));
 			xhr.send(blob);
 		});
+	}
+
+	#savePending(entry) {
+		const list = this.pending.filter((item) => item.fileId !== entry.fileId);
+		list.unshift(entry);
+		this.pending = list;
+		writePending(list);
+	}
+
+	#touchPending(fileId, patch) {
+		this.pending = this.pending.map((entry) =>
+			entry.fileId === fileId ? { ...entry, ...patch } : entry
+		);
+		writePending(this.pending);
+	}
+
+	#dropPending(fileId) {
+		this.pending = this.pending.filter((entry) => entry.fileId !== fileId);
+		writePending(this.pending);
 	}
 }
 
