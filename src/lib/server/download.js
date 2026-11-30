@@ -1,10 +1,23 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { Readable } from 'node:stream';
 import { partsOf } from './files.js';
 import { cacheChunk } from './telegram.js';
 import { BLOB_DIR, STORAGE_CHAT_ID } from './config.js';
 import { assertPathInside, parseRange } from './naming.js';
+import { cachePath, hold, release, sweepCache } from './cache.js';
+
+function fail(status, message) {
+	return new Response(JSON.stringify({ error: message }), {
+		status,
+		headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
+	});
+}
+
+function hasSource(part) {
+	if (part.tg_file_id) return true;
+	if (!part.blob_path) return false;
+	return assertPathInside(BLOB_DIR, part.blob_path) && fs.existsSync(part.blob_path);
+}
 
 /**
  * Stream a file back to the client part by part.
@@ -36,16 +49,35 @@ export async function streamFile(event, fileRow, { inline = false } = {}) {
 	const end = range ? range.end : total - 1;
 	const headers = new Headers({
 		'content-type': mime,
-		'content-length': String(total === 0 ? 0 : end - start + 1),
 		'accept-ranges': 'bytes',
 		'cache-control': 'private, no-store',
 		'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'",
 		'content-disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${filename}`,
 		'x-content-type-options': 'nosniff'
 	});
-	if (range) headers.set('content-range', `bytes ${start}-${end}/${total}`);
+	if (range) {
+		headers.set('content-range', `bytes ${start}-${end}/${total}`);
+		headers.set('content-length', String(end - start + 1));
+	} else if (method === 'HEAD') {
+		headers.set('content-length', String(total));
+	}
 
-	// HEAD: headers only. Never touch storage.
+	if (total === 0) {
+		headers.set('content-length', '0');
+		return new Response(null, { status: 200, headers });
+	}
+
+	const needed = [];
+	let cursor = 0;
+	for (const part of parts) {
+		const partStart = cursor;
+		const partEnd = cursor + part.size - 1;
+		cursor += part.size;
+		if (partEnd < start || partStart > end) continue;
+		if (!hasSource(part)) return fail(502, `Part ${part.idx} of ${fileRow.name} is unavailable`);
+		needed.push(part);
+	}
+
 	if (method === 'HEAD') {
 		return new Response(null, { status: range ? 206 : 200, headers });
 	}
@@ -62,14 +94,14 @@ export async function streamFile(event, fileRow, { inline = false } = {}) {
 			const from = Math.max(0, start - partStart);
 			const to = Math.min(part.size - 1, end - partStart);
 
-			let source;
+			const source = await resolvePartPath(part, fileRow.id);
+			hold(source);
 			try {
-				source = await resolvePartPath(part, fileRow.id);
-			} catch {
-				continue;
+				const stream = fs.createReadStream(source, { start: from, end: to });
+				for await (const chunk of stream) yield chunk;
+			} finally {
+				release(source);
 			}
-			const stream = fs.createReadStream(source, { start: from, end: to });
-			for await (const chunk of stream) yield chunk;
 		}
 	}
 
@@ -101,11 +133,23 @@ async function resolvePartPath(part, fileId) {
 	if (part.blob_path && assertPathInside(BLOB_DIR, part.blob_path) && fs.existsSync(part.blob_path)) {
 		return part.blob_path;
 	}
-	if (!part.tg_file_id) throw new Error('Part has no storage reference');
-	const dir = path.join(BLOB_DIR, fileId);
-	fs.mkdirSync(dir, { recursive: true });
-	const dest = path.join(dir, `${part.idx}.part`);
-	if (fs.existsSync(dest) && fs.statSync(dest).size === part.size) return dest;
-	await cacheChunk(part, dest);
+	if (!part.tg_file_id) throw new Error(`Part ${part.idx} has no storage reference`);
+
+	const dest = cachePath(fileId, part.idx);
+	try {
+		if (fs.existsSync(dest) && fs.statSync(dest).size === part.size) {
+			fs.utimesSync(dest, new Date(), new Date());
+			return dest;
+		}
+	} catch {
+	}
+
+	try {
+		await cacheChunk(part, dest);
+	} catch (err) {
+		fs.rm(dest, { force: true }, () => {});
+		throw err;
+	}
+	sweepCache();
 	return dest;
 }

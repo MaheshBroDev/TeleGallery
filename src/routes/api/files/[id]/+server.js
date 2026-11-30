@@ -41,7 +41,8 @@ export async function DELETE(event) {
 	try {
 		if (permanent) {
 			if (!getFile(user.id, event.params.id)) return json({ error: 'Not found' }, 404);
-			purgeFile(user.id, event.params.id);
+			const result = await purgeFile(user.id, event.params.id);
+			if (!result.purged) return json({ error: result.error }, 502);
 			return json({ ok: true, purged: true });
 		}
 		const result = trashFile(user.id, event.params.id);
