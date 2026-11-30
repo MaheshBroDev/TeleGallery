@@ -240,7 +240,7 @@ body {
 		color: var(--ink);
 	}
 
-	@media (max-width: 1024px), (pointer: coarse) {
+	@media (max-width: 1280px), (pointer: coarse) {
 		.btn {
 			min-width: 2.75rem;
 			min-height: 2.75rem;

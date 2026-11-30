@@ -51,7 +51,7 @@
 		'It is not end to end encrypted. The drive holds the session that reads your Telegram.',
 		'It is not anonymous. Signing in stores your Telegram account and phone number.',
 		'The operator can technically read content. Moderation is possible, and logged.',
-		'Deleting a file here does not erase the document from your Telegram.'
+		'Moving a file to trash here does not erase its Telegram document; deleting it forever does.'
 	];
 
 	const faqs = [
