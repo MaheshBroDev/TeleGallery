@@ -19,6 +19,12 @@
 	let dragging = $state(false);
 	let fileInput;
 
+	const kindLabel = { channel: 'Channel', group: 'Group', user: 'Person', bot: 'Bot' };
+	function initials(title) {
+		const parts = String(title || '?').trim().split(/\s+/);
+		return ((parts[0]?.[0] || '?') + (parts[1]?.[0] || '')).toUpperCase();
+	}
+
 	$effect(() => {
 		if (typeof localStorage === 'undefined') return;
 		const saved = localStorage.getItem('tg_view');
@@ -103,6 +109,46 @@
 	</div>
 
 	<div class="px-4 py-5 sm:px-6">
+		{#if !parentId && !data.notFound}
+			<section aria-labelledby="chat-galleries" class="mb-6 border-b border-rule pb-5">
+				<div class="flex flex-wrap items-end justify-between gap-3">
+					<div>
+						<h2 id="chat-galleries" class="display text-[1.25rem] leading-none text-ink">Chat galleries</h2>
+						<p class="mt-1 text-[12px] text-ink-2">Photos, clips and files already in your chats.</p>
+					</div>
+					<a href="/chats" class="inline-flex min-h-11 items-center gap-1 text-[12px] text-ink-2 transition-colors hover:text-ink">
+						All chats <ChevronRight size={13} />
+					</a>
+				</div>
+				{#if data.chatGalleries.length}
+					<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+						{#each data.chatGalleries as chat (chat.chatId)}
+							<a
+								href={`/chats/${chat.chatId}`}
+								class="group flex min-h-11 items-center gap-3 border border-rule bg-paper-2 px-3 py-2.5 transition-colors hover:border-rule-strong"
+							>
+								<span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-[11px] font-semibold text-[var(--on-thread)]">
+									{initials(chat.title)}
+								</span>
+								<span class="min-w-0 flex-1">
+									<span class="block truncate text-[12.5px] font-medium text-ink">{chat.title}</span>
+									<span class="block truncate text-[11.5px] text-ink-2">
+										{kindLabel[chat.kind] || 'Chat'}{chat.mediaCount ? ` · ${chat.mediaCount} items` : ''}
+									</span>
+								</span>
+								<ChevronRight size={14} class="shrink-0 text-ink-2 transition-transform group-hover:translate-x-0.5" />
+							</a>
+						{/each}
+					</div>
+				{:else if data.chatCount === 0}
+					<p class="mt-3 text-[12px] leading-relaxed text-ink-2">
+						No chats fetched yet. <a href="/chats" class="text-accent underline-offset-4 hover:underline">Fetch your chats</a> to list their galleries here.
+					</p>
+				{:else}
+					<p class="mt-3 text-[12px] text-ink-2">No available chat galleries.</p>
+				{/if}
+			</section>
+		{/if}
 		{#if data.notFound}
 			<div class="border border-rule bg-paper-2 px-6 py-12 text-center">
 				<p class="text-[11.5px] font-medium text-ink-2">404</p>

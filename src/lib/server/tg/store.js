@@ -268,6 +268,37 @@ export function listSaved({ userId, filter = 'all', order = 'desc', cursor = nul
 	};
 }
 
+export function listChatMedia(
+	userId,
+	chatId,
+	{ filter = 'all', order = 'desc', limit = 24, cursor = null } = {}
+) {
+	const where = ['m.user_id = ?', 'm.chat_id = ?'];
+	const params = [userId, String(chatId)];
+	if (filter === 'archive') where.push("m.kind = 'archive'");
+	else if (filter && filter !== 'all') {
+		where.push('m.kind = ?');
+		params.push(filter);
+	}
+	if (cursor) {
+		where.push(`m.message_id ${order === 'asc' ? '>' : '<'} ?`);
+		params.push(Number(cursor));
+	}
+	const rows = db
+		.prepare(
+			`SELECT m.* FROM tg_media m WHERE ${where.join(' AND ')}
+			 ORDER BY m.message_id ${order === 'asc' ? 'ASC' : 'DESC'} LIMIT ?`
+		)
+		.all(...params, limit + 1);
+	const more = rows.length > limit;
+	const items = rows.slice(0, limit).map(toMedia);
+	return {
+		items,
+		nextCursor: more && items.length ? String(items[items.length - 1].messageId) : null,
+		total: null
+	};
+}
+
 export function favoriteIds(userId, chatId, ids) {
 	if (!ids.length) return new Set();
 	const rows = db

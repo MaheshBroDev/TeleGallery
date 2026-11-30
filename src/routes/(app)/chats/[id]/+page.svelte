@@ -48,7 +48,7 @@
 
 	<div class="mt-5">
 		{#key data.chat.chatId + data.filter + data.order}
-			<MediaBrowser endpoint={endpoint} initialItems={data.items} initialCursor={data.nextCursor} />
+			<MediaBrowser endpoint={endpoint} initialItems={data.items} initialCursor={data.nextCursor} stale={data.stale} />
 		{/key}
 	</div>
 {/if}

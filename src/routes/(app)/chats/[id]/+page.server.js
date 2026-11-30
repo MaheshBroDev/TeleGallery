@@ -10,7 +10,7 @@ export async function load({ params, url, locals }) {
 	const filter = normalizeFilter(url.searchParams.get('filter'));
 	const order = normalizeOrder(url.searchParams.get('order'));
 	if (chat.unavailable) {
-		return { chat, filter, order, items: [], nextCursor: null, counts: countsByKind(locals.user.id, params.id), blocked: chat.unavailableReason };
+		return { chat, filter, order, items: [], nextCursor: null, stale: false, counts: countsByKind(locals.user.id, params.id), blocked: chat.unavailableReason };
 	}
 	try {
 		const page = await readMedia(locals.user.id, params.id, { filter, order, limit: 24 });
@@ -20,6 +20,7 @@ export async function load({ params, url, locals }) {
 			order,
 			items: page.items,
 			nextCursor: page.nextCursor,
+			stale: page.stale,
 			counts: countsByKind(locals.user.id, params.id),
 			blocked: null
 		};
@@ -31,6 +32,7 @@ export async function load({ params, url, locals }) {
 			order,
 			items: [],
 			nextCursor: null,
+			stale: false,
 			counts: countsByKind(locals.user.id, params.id),
 			blocked: message
 		};

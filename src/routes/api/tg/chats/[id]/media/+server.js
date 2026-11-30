@@ -15,12 +15,14 @@ export async function GET(event) {
 			filter,
 			order,
 			offsetId: event.url.searchParams.get('cursor'),
-			limit
+			limit,
+			fresh: event.url.searchParams.get('fresh') === '1'
 		});
 		return json({
 			items: page.items,
 			nextCursor: page.nextCursor,
 			total: page.total,
+			stale: page.stale,
 			filter,
 			order,
 			counts: countsByKind(user.id, event.params.id)

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { mtprotoConfig } from '../storage.js';
 import { TgError, humanAuthError } from './errors.js';
 import { kindOf } from './provider.js';
@@ -144,26 +145,150 @@ export async function submitPassword({ state, password }) {
 /**
  * Telegram only accepts a bare chat id when the client already knows the peer's access
  * hash, and a fresh session knows nothing. Dialogs carry every hash the account can see.
+ * The cache is keyed by the session, not the pooled client, so a client eviction does not
+ * pay for the dialog scan again. It is filled once by the chat fetch and reused until the
+ * TTL, or until a stale access hash forces one refresh.
  */
-const peers = new WeakMap();
+const PEER_TTL_MS = 6 * 60 * 60 * 1000;
+const PEER_CACHE_MAX = 40;
+const PEER_ERROR = /PEER_ID_INVALID|CHANNEL_INVALID|INPUT_ENTITY|Could not find the input entity/i;
+const peerCache = new Map();
 
-async function peerFor(client, chatId) {
-	const id = String(chatId);
-	let cached = peers.get(client);
-	if (!cached) {
-		cached = new Map();
-		peers.set(client, cached);
-	}
-	if (cached.has(id)) return cached.get(id);
-	let peer;
+function sessionKey(session) {
 	try {
-		peer = await client.getInputEntity(id);
+		return session ? crypto.createHash('sha256').update(String(session)).digest('hex') : null;
 	} catch {
-		await client.getDialogs({ limit: 200 });
-		peer = await client.getInputEntity(id);
+		return null;
 	}
-	if (peer) cached.set(id, peer);
+}
+
+function cacheKey(client) {
+	try {
+		return sessionKey(client.session?.save?.());
+	} catch {
+		return null;
+	}
+}
+
+function cacheEntry(key, now = Date.now()) {
+	if (!key) return null;
+	let entry = peerCache.get(key);
+	if (entry && now - entry.at > PEER_TTL_MS) {
+		peerCache.delete(key);
+		entry = null;
+	}
+	if (!entry) {
+		entry = { at: now, peers: new Map() };
+		peerCache.set(key, entry);
+		if (peerCache.size > PEER_CACHE_MAX) {
+			const oldest = peerCache.keys().next().value;
+			if (oldest !== key) peerCache.delete(oldest);
+		}
+	}
+	return entry;
+}
+
+async function rememberDialogs(client, dialogs) {
+	const entry = cacheEntry(cacheKey(client));
+	if (!entry) return;
+	for (const dialog of dialogs) {
+		const entity = dialog.entity;
+		if (!entity) continue;
+		const peer = dialog.inputEntity || (await client.getInputEntity(entity.id).catch(() => null));
+		if (peer) entry.peers.set(String(entity.id), peer);
+	}
+	entry.at = Date.now();
+}
+
+const warmed = new Map();
+const warmInFlight = new Map();
+
+/**
+ * The chat list already pays for getDialogs once. Keep that result in the
+ * session-wide peer cache so the first gallery click does not pay for it again.
+ * Warm is best effort and throttled; /chats still renders instantly from SQLite.
+ */
+export async function warmPeers({ session }) {
+	const client = await acquire(session);
+	try {
+		const key = cacheKey(client);
+		if (!key) return;
+		if (warmInFlight.has(key)) return warmInFlight.get(key);
+		const fresh = peerCache.get(key);
+		if (fresh && Date.now() - fresh.at < 10 * 60 * 1000) {
+			warmed.set(key, Date.now());
+			return;
+		}
+		if (Date.now() - (warmed.get(key) || 0) < 10 * 60 * 1000) return;
+		warmed.set(key, Date.now());
+		const job = (async () => {
+			const dialogs = await client.getDialogs({ limit: 200 });
+			await rememberDialogs(client, dialogs);
+		})();
+		warmInFlight.set(key, job);
+		try {
+			await job;
+		} finally {
+			warmInFlight.delete(key);
+		}
+	} finally {
+		release(client);
+	}
+}
+
+async function peerFor(client, chatId, { force = false } = {}) {
+	const id = String(chatId);
+	const key = cacheKey(client);
+	let entry = cacheEntry(key);
+	if (!force && entry?.peers.has(id)) return entry.peers.get(id);
+	if (!force && key && warmInFlight.has(key)) {
+		try {
+			await warmInFlight.get(key);
+		} catch {
+			/* the warm is best effort; fall through to a direct scan */
+		}
+		entry = cacheEntry(key);
+		if (entry?.peers.has(id)) return entry.peers.get(id);
+	}
+
+	let peer = null;
+	if (!force) {
+		try {
+			peer = await client.getInputEntity(id);
+		} catch {
+			peer = null;
+		}
+	}
+	if (peer) {
+		if (!entry) entry = cacheEntry(key);
+		entry?.peers.set(id, peer);
+		return peer;
+	}
+
+	const dialogs = await client.getDialogs({ limit: 200 });
+	entry = cacheEntry(key);
+	if (entry && force) entry.peers.clear();
+	await rememberDialogs(client, dialogs);
+	entry = cacheEntry(key);
+	peer = entry?.peers.get(id) || null;
+	if (!peer) {
+		const match = dialogs.find((dialog) => String(dialog.entity?.id) === id);
+		peer = match?.inputEntity || (await client.getInputEntity(id).catch(() => null));
+	}
+	if (!peer) {
+		throw new TgError('That chat could not be resolved in Telegram.', { status: 404, code: 'peer_missing' });
+	}
 	return peer;
+}
+
+async function withPeer(client, chatId, run) {
+	try {
+		return await run(await peerFor(client, chatId));
+	} catch (error) {
+		if (!PEER_ERROR.test(String(error?.message || error))) throw error;
+		peerCache.get(cacheKey(client))?.peers.delete(String(chatId));
+		return run(await peerFor(client, chatId, { force: true }));
+	}
 }
 
 function chatKind(entity) {
@@ -179,6 +304,7 @@ export async function listChats({ session, onProgress } = {}) {
 	const client = await acquire(session);
 	try {
 		const dialogs = await client.getDialogs({ limit: 200 });
+		await rememberDialogs(client, dialogs);
 		const out = [];
 		for (let i = 0; i < dialogs.length; i++) {
 			const dialog = dialogs[i];
@@ -249,38 +375,39 @@ export async function listMedia({ session, chatId, filter = 'all', order = 'desc
 	const { Api } = await libs();
 	const client = await acquire(session);
 	try {
-		const peer = await peerFor(client, chatId);
-		const wantArchive = filter === 'archive';
-		const collected = [];
-		let cursor = offsetId ? Number(offsetId) : 0;
-		let exhausted = false;
-		for (let round = 0; round < 6 && collected.length < limit && !exhausted; round++) {
-			const messages = await client.getMessages(peer, {
-				limit: limit + 1,
-				offsetId: cursor || undefined,
-				filter: mediaFilter(Api, filter)
-			});
-			if (!messages.length) {
-				exhausted = true;
-				break;
+		return await withPeer(client, chatId, async (peer) => {
+			const wantArchive = filter === 'archive';
+			const collected = [];
+			let cursor = offsetId ? Number(offsetId) : 0;
+			let exhausted = false;
+			for (let round = 0; round < 6 && collected.length < limit && !exhausted; round++) {
+				const messages = await client.getMessages(peer, {
+					limit: limit + 1,
+					offsetId: cursor || undefined,
+					filter: mediaFilter(Api, filter)
+				});
+				if (!messages.length) {
+					exhausted = true;
+					break;
+				}
+				for (const message of messages) {
+					const item = mediaOf(message, Api);
+					if (!item) continue;
+					if (wantArchive && item.kind !== 'archive') continue;
+					collected.push(item);
+				}
+				cursor = messages[messages.length - 1].id;
+				if (messages.length < limit + 1) exhausted = true;
 			}
-			for (const message of messages) {
-				const item = mediaOf(message, Api);
-				if (!item) continue;
-				if (wantArchive && item.kind !== 'archive') continue;
-				collected.push(item);
-			}
-			cursor = messages[messages.length - 1].id;
-			if (messages.length < limit + 1) exhausted = true;
-		}
-		const page = collected.slice(0, limit);
-		if (order === 'asc') page.reverse();
-		const last = page[page.length - 1];
-		return {
-			items: page,
-			nextCursor: !exhausted && last ? String(last.messageId) : null,
-			total: null
-		};
+			const page = collected.slice(0, limit);
+			if (order === 'asc') page.reverse();
+			const last = page[page.length - 1];
+			return {
+				items: page,
+				nextCursor: !exhausted && last ? String(last.messageId) : null,
+				total: null
+			};
+		});
 	} catch (error) {
 		if (error instanceof TgError) throw error;
 		throw new TgError('That chat could not be read just now.', { status: 502 });
@@ -301,14 +428,15 @@ function pickThumb(media) {
 export async function thumb({ session, chatId, messageId }) {
 	const client = await acquire(session);
 	try {
-		const peer = await peerFor(client, chatId);
-		const messages = await client.getMessages(peer, { ids: Number(messageId) });
-		const message = messages?.[0];
-		const size = pickThumb(message?.media);
-		if (!size) throw new TgError('That file has no preview.', { status: 404, code: 'no_thumb' });
-		const buffer = await client.downloadMedia(message, { thumb: size });
-		if (!buffer?.length) throw new TgError('That preview could not be loaded.', { status: 502 });
-		return { body: Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer), mime: 'image/jpeg' };
+		return await withPeer(client, chatId, async (peer) => {
+			const messages = await client.getMessages(peer, { ids: Number(messageId) });
+			const message = messages?.[0];
+			const size = pickThumb(message?.media);
+			if (!size) throw new TgError('That file has no preview.', { status: 404, code: 'no_thumb' });
+			const buffer = await client.downloadMedia(message, { thumb: size });
+			if (!buffer?.length) throw new TgError('That preview could not be loaded.', { status: 502 });
+			return { body: Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer), mime: 'image/jpeg' };
+		});
 	} finally {
 		release(client);
 	}
@@ -317,9 +445,10 @@ export async function thumb({ session, chatId, messageId }) {
 export async function* stream({ session, chatId, messageId, offset = 0, limit }) {
 	const client = await acquire(session);
 	try {
-		const peer = await peerFor(client, chatId);
-		const messages = await client.getMessages(peer, { ids: Number(messageId) });
-		const message = messages?.[0];
+		const message = await withPeer(client, chatId, async (peer) => {
+			const messages = await client.getMessages(peer, { ids: Number(messageId) });
+			return messages?.[0];
+		});
 		if (!message?.media) throw new TgError('That file is no longer available.', { status: 409 });
 		for await (const chunk of client.iterDownload(message, { offset, limit, requestSize: 262144 })) {
 			yield Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
@@ -332,9 +461,10 @@ export async function* stream({ session, chatId, messageId, offset = 0, limit })
 export async function download({ session, chatId, messageId }) {
 	const client = await acquire(session);
 	try {
-		const peer = await peerFor(client, chatId);
-		const messages = await client.getMessages(peer, { ids: Number(messageId) });
-		const message = messages?.[0];
+		const message = await withPeer(client, chatId, async (peer) => {
+			const messages = await client.getMessages(peer, { ids: Number(messageId) });
+			return messages?.[0];
+		});
 		if (!message?.media) throw new TgError('That file is no longer available.', { status: 409 });
 		const buffer = await client.downloadMedia(message, {});
 		if (!buffer) throw new TgError('That file could not be downloaded just now.', { status: 502 });

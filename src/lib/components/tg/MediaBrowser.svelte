@@ -1,11 +1,20 @@
 <script>
+	import { onMount } from 'svelte';
 	import MediaTile from './MediaTile.svelte';
 	import MediaViewer from './MediaViewer.svelte';
 	import { LoaderCircle } from 'lucide-svelte';
 
-	let { endpoint, initialItems = [], initialCursor = null, chatTitles = null, removeOnUnsave = false } = $props();
+	let {
+		endpoint,
+		initialItems = [],
+		initialCursor = null,
+		chatTitles = null,
+		removeOnUnsave = false,
+		stale = false
+	} = $props();
 
 	const seed = $derived([...initialItems]);
+	let refreshed = $state(null);
 	let added = $state([]);
 	let nextCursor = $state(undefined);
 	let favs = $state(new Map());
@@ -18,10 +27,26 @@
 	const cursor = $derived(nextCursor === undefined ? initialCursor : nextCursor);
 	const done = $derived(!cursor);
 	const items = $derived(
-		[...seed, ...added]
+		[...(refreshed ?? seed), ...added]
 			.map((item) => (favs.has(key(item)) ? { ...item, favorite: favs.get(key(item)) } : item))
 			.filter((item) => !hidden.has(key(item)))
 	);
+
+	onMount(async () => {
+		if (!stale) return;
+		try {
+			const url = new URL(endpoint, location.origin);
+			url.searchParams.set('fresh', '1');
+			const res = await fetch(url);
+			const body = await res.json().catch(() => ({}));
+			if (!res.ok || !Array.isArray(body.items)) return;
+			refreshed = body.items;
+			added = [];
+			nextCursor = body.nextCursor ?? null;
+		} catch {
+			/* the stored page is already on screen */
+		}
+	});
 
 	async function toggle(item) {
 		const next = !(favs.has(key(item)) ? favs.get(key(item)) : item.favorite);
