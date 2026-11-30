@@ -130,8 +130,19 @@ test('a favorite survives a reload, a refetch, and appears in saved', async () =
 	assert.equal(store.getMedia(userId, chatId, target.messageId).favorite, true);
 	const saved = store.listSaved({ userId });
 	assert.ok(saved.items.some((item) => item.messageId === target.messageId && item.chatId === chatId));
-	const again = await readMedia(userId, chatId, { limit: 6 });
+	const again = await readMedia(userId, chatId, { limit: 6, fresh: true });
+	assert.equal(again.stale, false);
 	assert.equal(again.items.find((item) => item.messageId === target.messageId).favorite, true);
+});
+
+test('the first page is served stale from the store and fresh bypasses it', async () => {
+	const chatId = '-1001700000004';
+	const cached = await readMedia(userId, chatId, { limit: 6 });
+	assert.equal(cached.stale, true);
+	assert.ok(cached.items.length > 0);
+	const live = await readMedia(userId, chatId, { limit: 6, fresh: true });
+	assert.equal(live.stale, false);
+	assert.ok(live.items.length > 0);
 });
 
 test('saved pages walk backwards without repeating', async () => {
