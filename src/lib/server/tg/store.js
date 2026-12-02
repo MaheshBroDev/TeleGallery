@@ -91,7 +91,7 @@ export function markFetched(userId) {
 	db.prepare('UPDATE tg_accounts SET fetched_at = ?, updated_at = ? WHERE user_id = ?').run(now, now, userId);
 }
 
-export function replaceChats(userId, chats) {
+export function replaceChats(userId, chats, { prune = false } = {}) {
 	const now = nowIso();
 	const insert = db.prepare(
 		`INSERT INTO tg_chats (user_id, chat_id, title, kind, username, about, media_count, unavailable, unavailable_reason, last_message_at, fetched_at)
@@ -123,30 +123,48 @@ export function replaceChats(userId, chats) {
 				now
 			);
 		}
+		if (!prune) return;
+		const keep = new Set(rows.map((chat) => String(chat.chatId)));
+		const existing = db.prepare('SELECT chat_id FROM tg_chats WHERE user_id = ?').all(userId);
+		const delMedia = db.prepare('DELETE FROM tg_media WHERE user_id = ? AND chat_id = ?');
+		const delChat = db.prepare('DELETE FROM tg_chats WHERE user_id = ? AND chat_id = ?');
+		for (const row of existing) {
+			if (keep.has(row.chat_id)) continue;
+			delMedia.run(userId, row.chat_id);
+			delChat.run(userId, row.chat_id);
+		}
 	});
 	run(chats);
 }
 
-export function listChats(userId) {
-	return db
+export function countChats(userId) {
+	return db.prepare('SELECT COUNT(*) AS n FROM tg_chats WHERE user_id = ?').get(userId).n;
+}
+
+export function listChats(userId, { limit = null, availableOnly = false } = {}) {
+	const where = ['c.user_id = ?'];
+	const params = [userId];
+	if (availableOnly) where.push('c.unavailable = 0');
+	const capped = Number.isFinite(limit) && limit > 0;
+	const rows = db
 		.prepare(
 			`SELECT c.*, (SELECT COUNT(*) FROM tg_media m WHERE m.user_id = c.user_id AND m.chat_id = c.chat_id) AS stored
-			 FROM tg_chats c WHERE c.user_id = ?
-			 ORDER BY c.unavailable ASC, COALESCE(c.last_message_at, '') DESC, c.title COLLATE NOCASE ASC`
+			 FROM tg_chats c WHERE ${where.join(' AND ')}
+			 ORDER BY c.unavailable ASC, COALESCE(c.last_message_at, '') DESC, c.title COLLATE NOCASE ASC${capped ? ' LIMIT ?' : ''}`
 		)
-		.all(userId)
-		.map((row) => ({
-			chatId: row.chat_id,
-			title: row.title,
-			kind: row.kind,
-			username: row.username,
-			about: row.about,
-			mediaCount: row.stored || row.media_count || 0,
-			unavailable: Boolean(row.unavailable),
-			unavailableReason: row.unavailable_reason,
-			lastMessageAt: row.last_message_at,
-			fetchedAt: row.fetched_at
-		}));
+		.all(...params, ...(capped ? [limit] : []));
+	return rows.map((row) => ({
+		chatId: row.chat_id,
+		title: row.title,
+		kind: row.kind,
+		username: row.username,
+		about: row.about,
+		mediaCount: row.stored,
+		unavailable: Boolean(row.unavailable),
+		unavailableReason: row.unavailable_reason,
+		lastMessageAt: row.last_message_at,
+		fetchedAt: row.fetched_at
+	}));
 }
 
 export function getChat(userId, chatId) {
@@ -265,6 +283,37 @@ export function listSaved({ userId, filter = 'all', order = 'desc', cursor = nul
 		items,
 		nextCursor: hasMore && items.length ? `${items[items.length - 1].postedAt}~${items[items.length - 1].messageId}` : null,
 		total: savedCount(userId, filter)
+	};
+}
+
+export function listChatMedia(
+	userId,
+	chatId,
+	{ filter = 'all', order = 'desc', limit = 24, cursor = null } = {}
+) {
+	const where = ['m.user_id = ?', 'm.chat_id = ?'];
+	const params = [userId, String(chatId)];
+	if (filter === 'archive') where.push("m.kind = 'archive'");
+	else if (filter && filter !== 'all') {
+		where.push('m.kind = ?');
+		params.push(filter);
+	}
+	if (cursor) {
+		where.push(`m.message_id ${order === 'asc' ? '>' : '<'} ?`);
+		params.push(Number(cursor));
+	}
+	const rows = db
+		.prepare(
+			`SELECT m.* FROM tg_media m WHERE ${where.join(' AND ')}
+			 ORDER BY m.message_id ${order === 'asc' ? 'ASC' : 'DESC'} LIMIT ?`
+		)
+		.all(...params, limit + 1);
+	const more = rows.length > limit;
+	const items = rows.slice(0, limit).map(toMedia);
+	return {
+		items,
+		nextCursor: more && items.length ? String(items[items.length - 1].messageId) : null,
+		total: null
 	};
 }
 

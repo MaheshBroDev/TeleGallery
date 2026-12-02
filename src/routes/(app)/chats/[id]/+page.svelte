@@ -4,11 +4,14 @@
 	import { ChevronRight, Ban } from 'lucide-svelte';
 
 	let { data } = $props();
+	let freshCounts = $state({ key: null, counts: null });
 	const basePath = $derived(`/chats/${data.chat.chatId}`);
 	const kindLabel = $derived(
 		{ channel: 'Channel', group: 'Group', user: 'Person', bot: 'Bot' }[data.chat.kind] || 'Chat'
 	);
 	const endpoint = $derived(`/api/tg/chats/${data.chat.chatId}/media?filter=${data.filter}&order=${data.order}`);
+	const countsKey = $derived(`${data.chat.chatId}:${data.filter}:${data.order}`);
+	const counts = $derived(freshCounts.key === countsKey ? freshCounts.counts : data.counts);
 </script>
 
 <svelte:head><title>{data.chat.title} · TeleDrive</title></svelte:head>
@@ -25,8 +28,8 @@
 		<p class="mt-2 flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-2">
 			<span>{kindLabel}</span>
 			{#if data.chat.username}<span aria-hidden="true">·</span><span>@{data.chat.username}</span>{/if}
-			{#if data.counts.all > 0}
-				<span aria-hidden="true">·</span><span class="num">{data.counts.all}</span><span>seen here</span>
+			{#if counts.all > 0}
+				<span aria-hidden="true">·</span><span class="num">{counts.all}</span><span>saved here</span>
 			{/if}
 		</p>
 	</div>
@@ -43,12 +46,18 @@
 	</div>
 {:else}
 	<div class="mt-6">
-		<FilterBar {basePath} filter={data.filter} order={data.order} counts={data.counts} />
+		<FilterBar {basePath} filter={data.filter} order={data.order} {counts} />
 	</div>
 
 	<div class="mt-5">
 		{#key data.chat.chatId + data.filter + data.order}
-			<MediaBrowser endpoint={endpoint} initialItems={data.items} initialCursor={data.nextCursor} />
+			<MediaBrowser
+				endpoint={endpoint}
+				initialItems={data.items}
+				initialCursor={data.nextCursor}
+				stale={data.stale}
+				onCounts={(next) => (freshCounts = { key: countsKey, counts: next })}
+			/>
 		{/key}
 	</div>
 {/if}

@@ -1,5 +1,5 @@
 import { json, requireUser } from '#lib/server/http.js';
-import { getAccount, listChats, savedCount } from '#lib/server/tg/store.js';
+import { countChats, getAccount, savedCount } from '#lib/server/tg/store.js';
 import { providerName } from '#lib/server/tg/provider.js';
 
 export async function GET(event) {
@@ -18,7 +18,7 @@ export async function GET(event) {
 					fetchedAt: account.fetchedAt
 				}
 			: null,
-		chats: listChats(user.id).length,
+		chats: countChats(user.id),
 		saved: savedCount(user.id)
 	});
 }

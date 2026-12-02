@@ -130,8 +130,30 @@ test('a favorite survives a reload, a refetch, and appears in saved', async () =
 	assert.equal(store.getMedia(userId, chatId, target.messageId).favorite, true);
 	const saved = store.listSaved({ userId });
 	assert.ok(saved.items.some((item) => item.messageId === target.messageId && item.chatId === chatId));
-	const again = await readMedia(userId, chatId, { limit: 6 });
+	const again = await readMedia(userId, chatId, { limit: 6, fresh: true });
+	assert.equal(again.stale, false);
 	assert.equal(again.items.find((item) => item.messageId === target.messageId).favorite, true);
+});
+
+test('the first page is served stale from the store and fresh bypasses it', async () => {
+	const chatId = '-1001700000004';
+	const cached = await readMedia(userId, chatId, { limit: 6 });
+	assert.equal(cached.stale, true);
+	assert.ok(cached.items.length > 0);
+	assert.equal(cached.nextCursor, null);
+	const live = await readMedia(userId, chatId, { limit: 6, fresh: true });
+	assert.equal(live.stale, false);
+	assert.ok(live.items.length > 0);
+	assert.ok(live.nextCursor);
+});
+
+test('oldest first bypasses the stored window instead of showing its far end', async () => {
+	const chatId = '-1001700000001';
+	const newest = await readMedia(userId, chatId, { limit: 4 });
+	assert.equal(newest.stale, true);
+	const oldest = await readMedia(userId, chatId, { limit: 4, order: 'asc' });
+	assert.equal(oldest.stale, false);
+	assert.ok(oldest.items[0].postedAt < newest.items.at(-1).postedAt);
 });
 
 test('saved pages walk backwards without repeating', async () => {
