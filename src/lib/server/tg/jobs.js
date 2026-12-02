@@ -22,7 +22,8 @@ export function startFetch(userId) {
 					run.total = total;
 				}
 			});
-			replaceChats(userId, chats);
+			// The gramjs dialog scan caps at 200; at the cap, absence is not proof a chat was left.
+			replaceChats(userId, chats, { prune: chats.length < 200 });
 			markFetched(userId);
 			run.chats = chats.length;
 			run.done = true;

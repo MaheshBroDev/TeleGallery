@@ -50,3 +50,41 @@ test('stored chat media filters by kind', () => {
 		[2]
 	);
 });
+
+const chatRow = (id, title, unavailable = false) => ({
+	chatId: id,
+	title,
+	kind: 'group',
+	username: null,
+	about: null,
+	mediaCount: 0,
+	unavailable,
+	unavailableReason: null,
+	lastMessageAt: '2026-01-01T00:00:00.000Z'
+});
+
+test('chat lists can be counted, filtered and capped without losing the cached count', () => {
+	store.replaceChats(userId, [chatRow('c1', 'One'), chatRow('c2', 'Gone', true)], { prune: true });
+	store.upsertMedia(userId, 'c1', [
+		{ messageId: 5, kind: 'image', name: 'five.jpg', mime: 'image/jpeg', size: 1, postedAt: '2026-01-01T00:00:00.000Z', available: true }
+	]);
+
+	assert.equal(store.countChats(userId), 2);
+	assert.deepEqual(
+		store.listChats(userId, { availableOnly: true }).map((chat) => chat.chatId),
+		['c1']
+	);
+	assert.equal(store.listChats(userId, { limit: 1 }).length, 1);
+	assert.equal(store.listChats(userId).find((chat) => chat.chatId === 'c1').mediaCount, 1);
+});
+
+test('a pruned chat loses its cached media too', () => {
+	store.replaceChats(userId, [chatRow('c1', 'One'), chatRow('c3', 'Left')], { prune: true });
+	store.upsertMedia(userId, 'c3', [
+		{ messageId: 6, kind: 'image', name: 'six.jpg', mime: 'image/jpeg', size: 1, postedAt: '2026-01-01T00:00:00.000Z', available: true }
+	]);
+	store.replaceChats(userId, [chatRow('c1', 'One')], { prune: true });
+
+	assert.equal(store.countChats(userId), 1);
+	assert.equal(store.getMedia(userId, 'c3', 6), null);
+});

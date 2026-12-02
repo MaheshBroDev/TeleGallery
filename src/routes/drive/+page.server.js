@@ -1,27 +1,44 @@
 import { breadcrumbs, getFile, listFolder } from '#lib/server/files.js';
-import { listChats } from '#lib/server/tg/store.js';
+import { countChats, listChats } from '#lib/server/tg/store.js';
 import { warmChats } from '#lib/server/tg/account.js';
 
 export function load({ locals, url }) {
 	const parentId = url.searchParams.get('folder') || null;
 	const parent = parentId ? getFile(locals.user.id, parentId) : null;
-	const chats = listChats(locals.user.id).filter((chat) => !chat.unavailable);
-	warmChats(locals.user.id).catch(() => {});
-	const galleries = { chatGalleries: chats.slice(0, 8), chatCount: chats.length };
-	if (parentId && !parent) {
+	if (parentId) {
+		const crumbs = parent ? breadcrumbs(locals.user.id, parentId) : [{ id: null, name: 'My Drive' }];
+		if (!parent) {
+			return {
+				chatGalleries: [],
+				chatCount: 0,
+				notFound: true,
+				files: [],
+				crumbs,
+				parentId: null
+			};
+		}
 		return {
-			...galleries,
-			notFound: true,
-			files: [],
-			crumbs: [{ id: null, name: 'My Drive' }],
-			parentId: null
+			chatGalleries: [],
+			chatCount: 0,
+			files: listFolder(locals.user.id, parentId),
+			crumbs,
+			parentId,
+			notFound: false
 		};
 	}
+	const chatCount = countChats(locals.user.id);
+	const chatGalleries = chatCount ? listChats(locals.user.id, { limit: 8, availableOnly: true }) : [];
+	if (chatCount) {
+		warmChats(locals.user.id).catch((error) =>
+			console.warn('[tg] chat warm failed:', error?.message || error)
+		);
+	}
 	return {
-		...galleries,
-		files: listFolder(locals.user.id, parentId),
-		crumbs: breadcrumbs(locals.user.id, parentId),
-		parentId,
+		chatGalleries,
+		chatCount,
+		files: listFolder(locals.user.id, null),
+		crumbs: breadcrumbs(locals.user.id, null),
+		parentId: null,
 		notFound: false
 	};
 }

@@ -34,13 +34,17 @@ export async function readMedia(
 		throw new TgError(chat.unavailableReason || 'This chat is unavailable.', { status: 409, code: 'unavailable' });
 	}
 
-	if (!fresh && !offsetId) {
+	// The stored rows are only a window of the chat, so an "Oldest" first page from
+	// SQLite can be a different set than the provider's oldest page. Cache only Newest.
+	if (!fresh && !offsetId && order !== 'asc') {
 		const cached = listChatMedia(userId, chatId, { filter, order, limit });
 		if (cached.items.length) {
 			const favorites = favoriteIds(userId, chatId, cached.items.map((item) => item.messageId));
 			return {
 				items: cached.items.map((item) => ({ ...item, chatId: String(chatId), favorite: favorites.has(item.messageId) })),
-				nextCursor: cached.nextCursor,
+				// The stored cursor is this cache's id, not the provider's format. Give the
+				// fresh response the job of supplying a cursor that "Load more" can use.
+				nextCursor: null,
 				total: null,
 				chat,
 				stale: true
