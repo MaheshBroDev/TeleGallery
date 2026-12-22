@@ -1,0 +1,12 @@
+FAIL download-integrity: a part with no source was served instead of 502 (seeded defect: pre-check removed)
+
+# Subtest: a part with no source fails before the body instead of ending short
+not ok 5 - a part with no source fails before the body instead of ending short
+  name: 'AssertionError'
+  expected: 502
+  actual: 200
+not ok 7 - a blob path outside BLOB_DIR is not served
+  name: 'AssertionError'
+  expected: 502
+  actual: 200
+# fail 2

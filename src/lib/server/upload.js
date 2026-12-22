@@ -46,8 +46,11 @@ export async function receiveChunk(event, { fileId, index }) {
 	const user = event.locals.user;
 	const row = db.prepare('SELECT * FROM files WHERE id = ? AND user_id = ?').get(fileId, user.id);
 	if (!row) return { error: 'Upload target not found', status: 404 };
-	if (!Number.isInteger(index) || index < 0) return { error: 'Invalid part', status: 400 };
-	if (index === 0) db.prepare('DELETE FROM parts WHERE file_id = ?').run(fileId);
+	if (row.storage !== 'pending') return { error: 'That upload is already finished', status: 409 };
+	const totalParts = Math.max(1, Math.ceil((row.size || 0) / MAX_CHUNK_BYTES));
+	if (!Number.isInteger(index) || index < 0 || index >= totalParts) {
+		return { error: 'Invalid part', status: 400 };
+	}
 
 	const chatId = STORAGE_CHAT_ID || user.tgId;
 	const mode = storageMode();
@@ -70,9 +73,13 @@ export async function receiveChunk(event, { fileId, index }) {
 		};
 	}
 
-	if (!size) {
+	const expected = Math.min(MAX_CHUNK_BYTES, Math.max(0, (row.size || 0) - index * MAX_CHUNK_BYTES));
+	if (!size || (row.size && size !== expected)) {
 		if (sendToTelegram) fs.rm(dest, { force: true }, () => {});
-		return { error: 'Empty chunk', status: 400 };
+		return {
+			error: size ? `Part ${index} is ${size} bytes; expected ${expected}` : 'Empty chunk',
+			status: 400
+		};
 	}
 
 	let record;
@@ -102,17 +109,26 @@ export async function receiveChunk(event, { fileId, index }) {
 	return { ok: true, index, size: record.size };
 }
 
-export function finalizeUpload(event, fileId) {
+export async function finalizeUpload(event, fileId) {
 	const user = event.locals.user;
 	const row = db.prepare('SELECT * FROM files WHERE id = ? AND user_id = ?').get(fileId, user.id);
 	if (!row) return { error: 'Upload not found', status: 404 };
+	if (row.storage !== 'pending') return { error: 'That upload is already finished', status: 409 };
 
 	const parts = partsOf(fileId);
-	if (!parts.length) return { error: 'No parts arrived for that file', status: 400 };
+	const totalParts = Math.max(1, Math.ceil((row.size || 0) / MAX_CHUNK_BYTES));
+	const indexes = new Set(parts.map((p) => p.idx));
+	const complete =
+		parts.length === totalParts &&
+		indexes.size === totalParts &&
+		[...indexes].every((idx) => Number.isInteger(idx) && idx >= 0 && idx < totalParts);
+	if (!complete) {
+		return { error: `That upload is incomplete: ${indexes.size} of ${totalParts} parts arrived`, status: 409 };
+	}
 
 	const total = parts.reduce((sum, p) => sum + p.size, 0);
 	if (total > MAX_FILE_SIZE) {
-		purgeFile(user.id, fileId);
+		await purgeFile(user.id, fileId);
 		return { error: 'That file is larger than this drive accepts', status: 413 };
 	}
 	if (row.size && total !== row.size) {

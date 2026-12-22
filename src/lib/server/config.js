@@ -35,9 +35,16 @@ loadEnvFile();
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 export const BLOB_DIR = path.join(DATA_DIR, 'blobs');
+// Downloaded Telegram parts live apart from permanent local uploads, so a cache
+// sweep can never delete the only copy of a file.
+export const CACHE_DIR = path.join(DATA_DIR, 'cache');
+export const CACHE_MAX_BYTES = Number(process.env.CACHE_MAX_BYTES || 2 * 1024 * 1024 * 1024);
+export const CACHE_TTL_MS = Number(process.env.CACHE_TTL_MS || 7 * 24 * 60 * 60 * 1000);
+export const PENDING_TTL_MS = Number(process.env.PENDING_TTL_MS || 7 * 24 * 60 * 60 * 1000);
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 fs.mkdirSync(BLOB_DIR, { recursive: true });
+fs.mkdirSync(CACHE_DIR, { recursive: true });
 
 export const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 export const BOT_USERNAME = (process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '').trim();

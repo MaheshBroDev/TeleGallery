@@ -1,0 +1,23 @@
+ts	id	event	commit	hash	note	result
+2026-11-30T18:44:59Z	transfer-system	add	62a5ae7	2e90daf327bb52e2	A resumed upload downloads byte-identical, a missing source answers 502 before the body, the cache stays under its cap, and purge reports a Telegram failure.	unchecked
+2026-11-30T18:44:59Z	transfer-system	run	62a5ae7	2e90daf327bb52e2	exit 0, 0.8 s	holds
+2026-11-30T18:45:23Z	transfer-system	run	62a5ae7	2e90daf327bb52e2	exit 0, 0.5 s	holds
+2026-11-30T18:45:24Z	waived-src-lib-server-apiupload-js	waive	62a5ae7		Infrastructure, config, schema or thin adapters around the verified transfer system; the sampled command exercises them.	waived
+2026-11-30T18:45:24Z	waived-src-lib-server-config-js	waive	62a5ae7		Infrastructure, config, schema or thin adapters around the verified transfer system; the sampled command exercises them.	waived
+2026-11-30T18:45:24Z	waived-src-lib-server-db-js	waive	62a5ae7		Infrastructure, config, schema or thin adapters around the verified transfer system; the sampled command exercises them.	waived
+2026-11-30T18:45:24Z	waived-src-lib-server-telegram-js	waive	62a5ae7		Infrastructure, config, schema or thin adapters around the verified transfer system; the sampled command exercises them.	waived
+2026-11-30T18:45:24Z	waived-src-lib-uploader-svelte-js	waive	62a5ae7		The client resume state is verified end to end in the Chromium proof; there is no component test harness.	waived
+2026-11-30T18:45:25Z	waived-src-routes-api-files-id-server-js	waive	62a5ae7		Thin route wiring over the verified functions; auth and ownership are checked by the route and the function tests.	waived
+2026-11-30T18:45:25Z	waived-src-routes-api-trash-server-js	waive	62a5ae7		Thin route wiring over the verified functions; auth and ownership are checked by the route and the function tests.	waived
+2026-11-30T18:45:25Z	waived-src-routes-api-upload-abort-server-js	waive	62a5ae7		Thin route wiring over the verified functions; auth and ownership are checked by the route and the function tests.	waived
+2026-11-30T18:45:25Z	waived-src-routes-api-upload-finish-server-js	waive	62a5ae7		Thin route wiring over the verified functions; auth and ownership are checked by the route and the function tests.	waived
+2026-11-30T18:45:25Z	waived-src-routes-api-upload-init-server-js	waive	62a5ae7		Thin route wiring over the verified functions; auth and ownership are checked by the route and the function tests.	waived
+2026-11-30T18:45:25Z	waived-src-routes-api-upload-pending-server-js	waive	62a5ae7		Thin route wiring over the verified functions; auth and ownership are checked by the route and the function tests.	waived
+2026-11-30T18:45:25Z	waived-src-routes-api-upload-status-server-js	waive	62a5ae7		Thin route wiring over the verified functions; auth and ownership are checked by the route and the function tests.	waived
+2026-11-30T18:45:25Z	waived-src-routes-api-v1-files-id-server-js	waive	62a5ae7		Thin route wiring over the verified functions; auth and ownership are checked by the route and the function tests.	waived
+2026-11-30T18:46:10Z	upload-resume	add	dbbcee5	fca6cefc6ae5e704	Re-sending part 0 keeps the other parts; finish accepts exactly one part per index and the expected sizes.	unchecked
+2026-11-30T18:46:10Z	download-integrity	add	dbbcee5	bc43990dfd7492dc	A missing source answers 502 before the body; a range is byte-exact and an unsatisfiable range is 416.	unchecked
+2026-11-30T18:46:10Z	cache-bound	add	dbbcee5	f21ded54c5bedbab	The cache stays under its byte cap and never evicts a held part.	unchecked
+2026-11-30T18:46:11Z	upload-resume	run	dbbcee5	fca6cefc6ae5e704	exit 0, 0.4 s	holds
+2026-11-30T18:46:11Z	download-integrity	run	dbbcee5	bc43990dfd7492dc	exit 0, 0.4 s	holds
+2026-11-30T18:46:12Z	cache-bound	run	dbbcee5	f21ded54c5bedbab	exit 0, 0.4 s	holds

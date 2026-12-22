@@ -2,11 +2,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, nowIso } from './db.js';
-import { BLOB_DIR } from './config.js';
+import { BLOB_DIR, CHUNK_SIZE, PENDING_TTL_MS } from './config.js';
 import { deleteMessages } from './telegram.js';
 
 export function newId() {
 	return crypto.randomBytes(12).toString('hex');
+}
+
+export function totalPartsFor(size) {
+	return Math.max(1, Math.ceil((Number(size) || 0) / CHUNK_SIZE));
 }
 
 export function listFolder(userId, parentId) {
@@ -39,6 +43,46 @@ export function toFile(row) {
 
 export function getFile(userId, fileId) {
 	return toFile(db.prepare('SELECT * FROM files WHERE id = ? AND user_id = ?').get(fileId, userId));
+}
+
+export function pendingUpload(userId, fileId) {
+	return (
+		db
+			.prepare(
+				"SELECT * FROM files WHERE id = ? AND user_id = ? AND storage = 'pending' AND deleted_at IS NULL"
+			)
+			.get(fileId, userId) || null
+	);
+}
+
+export function listPending(userId) {
+	return db
+		.prepare(
+			"SELECT * FROM files WHERE user_id = ? AND storage = 'pending' AND deleted_at IS NULL ORDER BY created_at DESC"
+		)
+		.all(userId)
+		.map((row) => ({
+			...toFile(row),
+			totalParts: totalPartsFor(row.size),
+			received: partsOf(row.id).length,
+			fingerprint: row.upload_fingerprint
+		}));
+}
+
+export function uploadStatus(userId, fileId) {
+	const row = pendingUpload(userId, fileId);
+	if (!row) return null;
+	return {
+		fileId: row.id,
+		name: row.name,
+		size: row.size,
+		mime: row.mime,
+		parentId: row.parent_id,
+		totalParts: totalPartsFor(row.size),
+		chunkSize: CHUNK_SIZE,
+		fingerprint: row.upload_fingerprint,
+		parts: partsOf(row.id).map((part) => ({ index: part.idx, size: part.size }))
+	};
 }
 
 export function breadcrumbs(userId, parentId) {
@@ -109,14 +153,24 @@ export function uniqueName(userId, parentId, name) {
 	return ensureUniqueName(userId, parentId, sanitizeName(name) || 'Untitled');
 }
 
-export function initUpload(userId, { parentId, name, size, mime, totalParts }) {
+export function initUpload(userId, { parentId, name, size, mime, totalParts, fingerprint }) {
 	const clean = uniqueName(userId, parentId ?? null, name || 'Untitled');
 	const id = newId();
 	const now = nowIso();
 	db.prepare(
-		`INSERT INTO files (id, user_id, parent_id, name, kind, size, mime, storage, created_at, updated_at)
-		 VALUES (?,?,?,?,'file',?,?, 'pending', ?, ?)`
-	).run(id, userId, parentId ?? null, clean, Number(size) || 0, mime || 'application/octet-stream', now, now);
+		`INSERT INTO files (id, user_id, parent_id, name, kind, size, mime, upload_fingerprint, storage, created_at, updated_at)
+		 VALUES (?,?,?,?,'file',?,?,?, 'pending', ?, ?)`
+	).run(
+		id,
+		userId,
+		parentId ?? null,
+		clean,
+		Number(size) || 0,
+		mime || 'application/octet-stream',
+		fingerprint || null,
+		now,
+		now
+	);
 	return { id, name: clean, totalParts: Math.max(1, Number(totalParts) || 1) };
 }
 
@@ -240,19 +294,16 @@ export function listTrash(userId) {
 		.map(toFile);
 }
 
-export function purgeFile(userId, fileId) {
+export async function purgeFile(userId, fileId, { remove = deleteMessages } = {}) {
 	const ids = [fileId, ...descendants(userId, fileId)];
+	const failures = [];
+	const localBlobs = [];
+
 	for (const id of ids) {
 		const parts = partsOf(id);
 		const byChat = new Map();
 		for (const part of parts) {
-			if (part.blob_path) {
-				try {
-					fs.unlinkSync(part.blob_path);
-				} catch {
-					/* already gone */
-				}
-			}
+			if (part.blob_path) localBlobs.push(part.blob_path);
 			if (part.tg_chat_id && part.tg_message_id) {
 				const list = byChat.get(part.tg_chat_id) || [];
 				list.push(part.tg_message_id);
@@ -260,18 +311,69 @@ export function purgeFile(userId, fileId) {
 			}
 		}
 		for (const [chatId, messageIds] of byChat) {
-			deleteMessages(chatId, messageIds).catch((error) => {
-				console.error('[drive] could not remove stored parts:', error?.message || error);
-			});
+			let removed = false;
+			try {
+				removed = (await remove(chatId, messageIds)) !== false;
+			} catch {
+				removed = false;
+			}
+			if (!removed) failures.push({ fileId: id, chatId, messageIds });
 		}
-		db.prepare('DELETE FROM files WHERE id = ? AND user_id = ?').run(id, userId);
 	}
+
+	if (failures.length) {
+		return {
+			purged: false,
+			error: `Telegram kept ${failures.length} part group${failures.length === 1 ? '' : 's'}; retry the delete`,
+			failures
+		};
+	}
+
+	const tx = db.transaction(() => {
+		for (const id of ids) db.prepare('DELETE FROM files WHERE id = ? AND user_id = ?').run(id, userId);
+	});
+	tx();
+	for (const blob of localBlobs) {
+		try {
+			fs.unlinkSync(blob);
+		} catch {
+			/* already gone */
+		}
+	}
+	return { purged: true };
 }
 
-export function emptyTrash(userId) {
+export async function sweepPendingUploads(maxAgeMs = PENDING_TTL_MS) {
+	const cutoff = new Date(Date.now() - maxAgeMs).toISOString();
+	const rows = db
+		.prepare("SELECT id, user_id FROM files WHERE storage = 'pending' AND updated_at < ?")
+		.all(cutoff);
+	let removed = 0;
+	for (const row of rows) {
+		const result = await purgeFile(row.user_id, row.id);
+		if (result.purged) removed += 1;
+	}
+	return removed;
+}
+
+let lastPendingSweep = 0;
+
+export function sweepPendingSometimes() {
+	if (Date.now() - lastPendingSweep < 3_600_000) return;
+	lastPendingSweep = Date.now();
+	sweepPendingUploads().catch((error) => {
+		console.error('[drive] pending sweep failed:', error?.message || error);
+	});
+}
+
+export async function emptyTrash(userId, options) {
 	const rows = listTrash(userId);
-	for (const row of rows) purgeFile(userId, row.id);
-	return rows.length;
+	const failed = [];
+	for (const row of rows) {
+		const result = await purgeFile(userId, row.id, options);
+		if (!result.purged) failed.push({ id: row.id, name: row.name, error: result.error });
+	}
+	return { emptied: rows.length - failed.length, failed };
 }
 
 export function listStarred(userId) {

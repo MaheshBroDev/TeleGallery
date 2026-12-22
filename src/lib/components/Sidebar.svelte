@@ -37,7 +37,7 @@
 
 <aside class="hidden w-[240px] shrink-0 flex-col border-r border-rule bg-paper-2/60 lg:flex">
 	<div class="flex h-16 items-center justify-between px-4">
-		<a href="/drive"><Logo size={27} textClass="text-[1.12rem]" /></a>
+		<a href="/drive" class="flex min-h-11 items-center"><Logo size={27} textClass="text-[1.12rem]" /></a>
 		<ThemeToggle compact />
 	</div>
 
@@ -48,12 +48,12 @@
 	</div>
 
 	<nav class="mt-6 flex-1 px-3">
-		<p class="px-2 pb-2 text-[11.5px] font-medium text-ink-2">Library</p>
+		<p class="px-2 pb-2 text-[12px] font-medium text-ink-2">Library</p>
 		<div class="space-y-0.5">
 			{#each nav as item}
 				<a
 					href={item.href}
-					class="flex items-center gap-2.5 rounded-[9px] px-2 py-2 text-[13px] font-medium transition-colors {isActive( item.href
+					class="flex items-center gap-2.5 rounded-[9px] px-2 py-2 text-[13px] font-medium transition-colors max-xl:min-h-11 {isActive( item.href
 					)
 						? 'bg-accent/12 text-accent'
 						: 'text-ink-2 hover:bg-paper-3 hover:text-ink'}"
@@ -67,7 +67,7 @@
 		<div class="mt-7 rounded-[10px] bg-paper-3 px-3 py-3">
 			<div class="flex items-baseline justify-between">
 				<span class="display text-[1.25rem] leading-none text-ink num">{formatBytes(data.usage.bytes)}</span>
-				<span class="text-[11px] text-ink-2">kept</span>
+				<span class="text-[12px] text-ink-2">kept</span>
 			</div>
 			<p class="mt-2 text-[11.5px] leading-relaxed text-ink-2">
 				{data.usage.files} files and {data.usage.folders} folders in your own chat.
@@ -78,7 +78,7 @@
 	<div class="mt-auto">
 		<a
 			href="/drive/settings"
-			class="flex items-center gap-2.5 px-4 py-2.5 text-[12.5px] text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink"
+			class="flex items-center gap-2.5 px-4 py-2.5 text-[12.5px] text-ink-2 transition-colors max-xl:min-h-11 hover:bg-paper-3 hover:text-ink"
 		>
 			<Settings size={14} strokeWidth={1.9} />
 			Settings
@@ -98,7 +98,7 @@
 			{/if}
 			<div class="min-w-0 flex-1">
 				<p class="truncate text-[12.5px] font-medium text-ink">{name}</p>
-				<p class="truncate text-[11px] text-ink-2">{user.username ? '@' + user.username : 'Telegram'}</p>
+				<p class="truncate text-[12px] text-ink-2">{user.username ? '@' + user.username : 'Telegram'}</p>
 			</div>
 			<button class="icon-btn h-7 w-7" title="Log out" onclick={logout}><LogOut size={13} /></button>
 		</div>

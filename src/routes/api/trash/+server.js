@@ -10,5 +10,5 @@ export async function GET(event) {
 export async function DELETE(event) {
 	const { user, error } = requireUser(event);
 	if (error) return error;
-	return json({ emptied: emptyTrash(user.id) });
+	return json(await emptyTrash(user.id));
 }

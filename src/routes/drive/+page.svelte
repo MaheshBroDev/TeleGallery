@@ -62,18 +62,15 @@
 		if (!files?.length) return;
 		await uploader.add(files, parentId);
 		e.target.value = '';
-		goto(page.url, { invalidateAll: true, noScroll: true });
 	}
 
 	function onDrop(e) {
 		dragging = false;
 		const items = e.dataTransfer?.files;
-		if (items?.length) {
-			uploader.add(items, parentId).then(() => goto(page.url, { invalidateAll: true, noScroll: true }));
-		}
+		if (items?.length) uploader.add(items, parentId);
 	}
 
-	uploader.onComplete(() => goto(page.url, { invalidateAll: true, noScroll: true, keepFocus: true }));
+	uploader.onComplete(() => goto(page.url, { refreshAll: true, reset: false }));
 </script>
 
 <svelte:window
@@ -93,17 +90,17 @@
 		{#each data.crumbs as crumb, i}
 			{#if i > 0}<ChevronRight size={11} class="text-ink-2/60" />{/if}
 			{#if i === data.crumbs.length - 1}
-				<span class="text-[11px] text-ink-2">{crumb.name}</span>
+				<span class="text-[12px] text-ink-2">{crumb.name}</span>
 			{:else}
 				<a
 					href={crumb.id ? `/drive?folder=${crumb.id}` : '/drive'}
-					class="text-[11px] text-ink-2 transition-colors hover:text-ink"
+					class="text-[12px] text-ink-2 transition-colors hover:text-ink"
 				>
 					{crumb.name}
 				</a>
 			{/if}
 		{/each}
-		<span class="ml-auto hidden text-[11px] text-ink-2 sm:block">
+		<span class="ml-auto hidden text-[12px] text-ink-2 sm:block">
 			{view} view
 		</span>
 	</div>
@@ -151,7 +148,7 @@
 		{/if}
 		{#if data.notFound}
 			<div class="border border-rule bg-paper-2 px-6 py-12 text-center">
-				<p class="text-[11.5px] font-medium text-ink-2">404</p>
+				<p class="text-[12px] font-medium text-ink-2">404</p>
 				<p class="mt-2 text-[13px] text-ink-2">This folder no longer exists.</p>
 				<a href="/drive" class="btn btn-ghost mt-5">Back to My Drive</a>
 			</div>
@@ -173,7 +170,7 @@
 						<Link2 size={13} /> Add from a Telegram link
 					</button>
 				</div>
-				<p class="mt-6 text-[11px] text-ink-2">
+				<p class="mt-6 text-[12px] text-ink-2">
 					Private · yours to keep
 				</p>
 			</div>
@@ -188,7 +185,7 @@
 		<div class="rise border border-rule-strong bg-paper-2 px-12 py-10 text-center shadow-[0_30px_70px_-40px_rgba(25,23,18,0.6)]">
 			<CornerDownRight size={22} class="mx-auto mb-3 text-accent" strokeWidth={1.4} />
 			<p class="font-display text-2xl text-ink">Drop to upload</p>
-			<p class="text-[11.5px] text-ink-2 mt-2">Files go to your Telegram chat</p>
+			<p class="text-[12px] text-ink-2 mt-2">Files go to your Telegram chat</p>
 		</div>
 	</div>
 {/if}

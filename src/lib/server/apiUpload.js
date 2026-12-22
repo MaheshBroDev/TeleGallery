@@ -24,7 +24,7 @@ export async function storeBytes(user, bytes, { parentId = null, name, mime } = 
 		const part = await receiveChunk({ ...context, request }, { fileId: id, index });
 		if (part.error) return { error: part.error, status: part.status };
 	}
-	const done = finalizeUpload(context, id);
+	const done = await finalizeUpload(context, id);
 	if (done.error) return { error: done.error, status: done.status };
 	return { file: done.file };
 }

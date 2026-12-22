@@ -140,6 +140,16 @@ node server.js            # PORT / HOST and .env are respected
 
 > **Size limits.** The public Bot API accepts uploads up to 50 MB and allows downloads up to 20 MB. TeleDrive splits uploads into 8 MB parts (`TELEGRAM_CHUNK_SIZE`) so a part finishes inside an edge proxy's 60s timeout and uploads work out of the box, but to store and retrieve *large* files you should run [Telegram's local Bot API server](https://github.com/tdlib/telegram-bot-api) and point `TELEGRAM_API_BASE` at it — that raises the limits to 2 GB per chunk with no download cap.
 
+## Large files, resume and the cache
+
+Uploads are chunked and resumable. The browser keeps a pending summary; after a reload or a dropped connection, the drive shows the pending upload and asks for the same file again, then sends only the missing parts. The server exposes the received parts at `GET /api/upload/status?fileId=...`; `GET /api/upload/pending` lists the pending uploads.
+
+Downloads stream from Telegram. A part with no storage reference answers `502` before the body, and a full download uses chunked framing so a mid-stream failure cannot look like a complete short file. Ranges still answer `206` with a `content-range`; `HEAD` still gives the metadata.
+
+Downloaded parts are cached in `DATA_DIR/cache`, apart from permanent local uploads in `DATA_DIR/blobs`. `CACHE_MAX_BYTES` and `CACHE_TTL_MS` bound it, and a part being read is never evicted. An abandoned pending upload is swept after `PENDING_TTL_MS`, seven days by default.
+
+Purging a file waits for Telegram's `deleteMessages`. If Telegram refuses, the row stays and the API answers `502` so the delete can be retried; moving a file to trash does not touch Telegram.
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -150,10 +160,13 @@ node server.js            # PORT / HOST and .env are respected
 | `TELEGRAM_API_BASE` | `https://api.telegram.org` | Point at a self-hosted Bot API server. |
 | `SESSION_SECRET` | dev value | Cookie signing secret — change in production. |
 | `SITE_NAME` | `TeleDrive` | Branding shown across the UI. |
-| `DATA_DIR` | `data` | SQLite database + local blob cache. |
+| `DATA_DIR` | `data` | SQLite database, local blobs and the download cache. |
 | `ALLOW_DEMO_LOGIN` | `true` | Show the demo sign-in button. Set to `false` when going live. |
 | `MAX_FILE_SIZE` | 4 GiB | Largest accepted upload. |
 | `TELEGRAM_CHUNK_SIZE` | 8 MB | Part size for Telegram documents; keep one part inside your proxy's read timeout. |
+| `CACHE_MAX_BYTES` | 2 GiB | Cap for downloaded Telegram parts in `DATA_DIR/cache`; the oldest parts are evicted first. |
+| `CACHE_TTL_MS` | 604800000 | Age after which a cached part is evicted. |
+| `PENDING_TTL_MS` | 604800000 | Age after which an abandoned pending upload is swept. |
 
 ## Design system
 

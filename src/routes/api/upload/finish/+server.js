@@ -5,7 +5,7 @@ export async function POST(event) {
 	const { user, error } = requireUser(event);
 	if (error) return error;
 	const body = await safeJson(event.request);
-	const result = finalizeUpload(event, body.fileId);
+	const result = await finalizeUpload(event, body.fileId);
 	if (result.error) return json({ error: result.error }, result.status);
 	return json(result);
 }

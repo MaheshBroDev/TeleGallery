@@ -47,7 +47,8 @@ export async function DELETE(event) {
 	const row = raw(user.id, event.params.id);
 	if (!row) return json({ error: 'Not found' }, 404);
 	if (event.url.searchParams.get('purge') === '1' || row.deleted_at) {
-		purgeFile(user.id, row.id);
+		const result = await purgeFile(user.id, row.id);
+		if (!result.purged) return json({ error: result.error }, 502);
 		record({ userId: user.id, action: 'purge', targetId: row.id, targetName: row.name, ip: event.getClientAddress?.() ?? null });
 		return new Response(null, { status: 204 });
 	}
