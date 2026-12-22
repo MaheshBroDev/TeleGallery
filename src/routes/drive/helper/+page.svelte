@@ -69,6 +69,9 @@ pass = ${fresh || 'tgd_YOUR_TOKEN'}`);
 	<p class="mt-2 text-[13px] leading-relaxed text-ink-2">
 		One script installs the uploader, writes your API key to a file only you can read, and checks it. Copy it from here.
 	</p>
+	<p class="mt-3 text-[12.5px] text-ink-2">
+		<a href="/api-doc" class="font-medium text-ink underline underline-offset-4 hover:text-accent">Read the full API reference →</a>
+	</p>
 
 	{#if error}
 		<p role="alert" class="mt-4 text-[12px] text-danger">{error}</p>

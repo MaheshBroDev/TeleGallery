@@ -136,6 +136,7 @@
 	>
 		<span>{data.siteName}</span>
 		<span class="flex items-center gap-3">
+			<a href="/api-doc" class="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">API docs</a>
 			<a href="/privacy" class="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">Privacy</a>
 			<a href="/terms" class="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">Terms</a>
 			<span>Private access</span>

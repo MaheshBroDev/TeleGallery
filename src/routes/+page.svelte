@@ -106,7 +106,8 @@
 		<a href="/" aria-label="{data.siteName} home"><Logo /></a>
 		<div class="flex items-center gap-3">
 			<ThemeToggle />
-			<a href="/login" class="text-[12.5px] font-medium text-ink-2 underline-offset-4 transition-colors hover:text-ink hover:underline">Sign in</a>
+			<a href="/api-doc" class="text-[12.5px] font-medium text-ink-2 underline-offset-4 transition-colors hover:text-ink hover:underline">API docs</a>
+					<a href="/login" class="text-[12.5px] font-medium text-ink-2 underline-offset-4 transition-colors hover:text-ink hover:underline">Sign in</a>
 		</div>
 	</header>
 
@@ -291,6 +292,7 @@
 		<div class="mx-auto flex w-full max-w-[76rem] flex-wrap items-center justify-between gap-3 px-6 py-6 text-[12px] text-ink-2 sm:px-8">
 			<p>{data.siteName}. One person per deployment.</p>
 			<nav class="flex items-center gap-5">
+				<a href="/api-doc" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline">API docs</a>
 				<a href="/privacy" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline">Privacy</a>
 				<a href="/terms" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline">Terms</a>
 				<a href="/login" class="inline-flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline">Sign in</a>

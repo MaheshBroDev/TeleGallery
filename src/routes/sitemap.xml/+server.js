@@ -4,6 +4,7 @@ export function GET({ url }) {
 		{ path: '/', priority: '1.0' },
 		{ path: '/privacy', priority: '0.7' },
 		{ path: '/terms', priority: '0.5' },
+		{ path: '/api-doc', priority: '0.6' },
 		{ path: '/login', priority: '0.4' }
 	];
 	const body = `<?xml version="1.0" encoding="UTF-8"?>
