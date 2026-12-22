@@ -6,7 +6,7 @@ import { record } from '#lib/server/audit.js';
 export async function POST(event) {
 	const { user, error } = requireToken(event);
 	if (error) return error;
-	const result = finalizeUpload(event, event.params.id);
+	const result = await finalizeUpload(event, event.params.id);
 	if (result.error) return json({ error: result.error }, result.status || 400);
 	record({
 		userId: user.id,

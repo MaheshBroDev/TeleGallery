@@ -3,10 +3,11 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 
 const CONFIG_DIR = path.join(os.homedir(), '.config', 'teledrive');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
-const DEFAULT_BASE = 'https://pub-telegallery.pa7ezw.easypanel.host';
+const DEFAULT_BASE = 'https://teledrive.mbro.win';
 
 function readConfig() {
 	let file = {};
@@ -64,17 +65,46 @@ function client() {
 	const headers = { authorization: `Bearer ${token}` };
 
 	async function call(pathname, options = {}) {
-		const response = await fetch(`${root}${pathname}`, { ...options, headers: { ...headers, ...(options.headers || {}) } });
+		let response;
+		try {
+			response = await fetch(`${root}${pathname}`, {
+				...options,
+				headers: { ...headers, ...(options.headers || {}) }
+			});
+		} catch {
+			const error = new Error('The connection dropped. Trying again.');
+			error.retryable = true;
+			throw error;
+		}
 		const type = response.headers.get('content-type') || '';
 		const body = type.includes('application/json') ? await response.json().catch(() => ({})) : null;
 		if (!response.ok) {
 			const reason = body?.error || `${response.status} ${response.statusText}`;
-			throw new Error(reason);
+			const error = new Error(reason);
+			error.status = response.status;
+			error.retryable = response.status >= 500 || [408, 429, 499].includes(response.status);
+			throw error;
 		}
 		return { response, body };
 	}
 
 	return { root, call };
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function retry(fn, attempts = 4) {
+	let last;
+	for (let attempt = 0; attempt < attempts; attempt++) {
+		try {
+			return await fn();
+		} catch (error) {
+			last = error;
+			if (!error.retryable || attempt === attempts - 1) throw error;
+			await sleep(400 * 2 ** attempt);
+		}
+	}
+	throw last;
 }
 
 async function doLogin(args) {
@@ -130,40 +160,104 @@ async function doMkdir(args) {
 	console.log(`${body.file.id}  ${body.file.name}`);
 }
 
+async function fingerprintOf(file, size) {
+	const length = Math.min(size, 1024 * 1024);
+	const fd = await fsp.open(file, 'r');
+	const buffer = Buffer.alloc(length);
+	try {
+		let read = 0;
+		while (read < length) {
+			const { bytesRead } = await fd.read(buffer, read, length - read, read);
+			if (!bytesRead) break;
+			read += bytesRead;
+		}
+		return crypto.createHash('sha256').update(buffer.subarray(0, read)).digest('hex');
+	} finally {
+		await fd.close();
+	}
+}
+
+function handleFrom(init) {
+	return {
+		uploadId: init.uploadId,
+		partSize: init.partSize,
+		parts: init.parts,
+		received: Array.isArray(init.received) ? init.received : []
+	};
+}
+
 async function uploadOne({ root, call }, file, parentId) {
 	const stat = await fsp.stat(file);
 	const name = path.basename(file);
 	if (!stat.isFile()) throw new Error(`${file} is not a file`);
 
-	const init = await call('/api/v1/uploads', {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ name, size: stat.size, parentId: parentId || null, mime: guessType(name) })
-	});
-	const handle = init.body;
+	const fingerprint = await fingerprintOf(file, stat.size);
+	let handle = null;
+	let { body: pendingBody } = await retry(() => call('/api/v1/uploads'));
+	const existing = (pendingBody.uploads || []).find(
+		(item) =>
+			item.fingerprint === fingerprint &&
+			item.size === stat.size &&
+			(item.parentId ?? null) === (parentId || null)
+	);
+	if (existing) {
+		const status = await retry(() => call(`/api/v1/uploads/${existing.uploadId}`));
+		handle = handleFrom(status.body);
+	} else {
+		const init = await retry(() =>
+			call('/api/v1/uploads', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					name,
+					size: stat.size,
+					parentId: parentId || null,
+					mime: guessType(name),
+					fingerprint
+				})
+			})
+		);
+		handle = handleFrom(init.body);
+	}
+
+	const have = new Set((handle.received || []).map(Number));
 	const fd = await fsp.open(file, 'r');
-	let sent = 0;
+	let sent = have.size ? handle.partSize * have.size : 0;
+	let before = 0;
+	if (process.stderr.isTTY) {
+		before = sent;
+		process.stderr.write(
+			`\r${name}: ${Math.min(100, Math.round((sent / stat.size) * 100))}%  `
+		);
+	}
 	try {
 		for (let index = 0; index < handle.parts; index++) {
+			if (have.has(index)) continue;
 			const start = index * handle.partSize;
 			const length = Math.min(handle.partSize, stat.size - start);
 			const buffer = Buffer.alloc(length);
 			await fd.read(buffer, 0, length, start);
-			await call(`/api/v1/uploads/${handle.uploadId}/parts/${index}`, {
-				method: 'PUT',
-				headers: { 'content-type': 'application/octet-stream' },
-				body: buffer
-			});
+			await retry(() =>
+				call(`/api/v1/uploads/${handle.uploadId}/parts/${index}`, {
+					method: 'PUT',
+					headers: { 'content-type': 'application/octet-stream' },
+					body: buffer
+				})
+			);
+			have.add(index);
 			sent += length;
 			if (process.stderr.isTTY) {
-				process.stderr.write(`\r${name}: ${Math.round((sent / stat.size) * 100)}%  `);
+				process.stderr.write(`\r${name}: ${Math.min(100, Math.round((sent / stat.size) * 100))}%  `);
 			}
 		}
 	} finally {
 		await fd.close();
 	}
-	if (process.stderr.isTTY) process.stderr.write('\r');
-	const done = await call(`/api/v1/uploads/${handle.uploadId}/complete`, { method: 'POST' });
+	if (process.stderr.isTTY) {
+		if (!before) process.stderr.write('\r');
+		else process.stderr.write('\r');
+	}
+	const done = await retry(() => call(`/api/v1/uploads/${handle.uploadId}/complete`, { method: 'POST' }));
 	return done.body.file;
 }
 
@@ -311,7 +405,7 @@ if (!command || command === '--help' || command === '-h' || command === 'help') 
   teledrive whoami                                 account and usage
   teledrive ls [--parent <id>] [--q <text>] [--json]
   teledrive mkdir <name> [--parent <id>]
-  teledrive put <file...> [--parent <id>]          upload files
+  teledrive put <file...> [--parent <id>]          upload files, resuming interrupted ones
   teledrive get <id> [--out <path>]                download a file
   teledrive rm <id...> [--purge]                   trash, or delete for good
   teledrive sync <dir> [--parent <id>] [--delete] [--dry-run]

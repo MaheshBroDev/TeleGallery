@@ -4,6 +4,8 @@ import { copyMessage, listKnownChats } from '#lib/server/telegram.js';
 import { parseTelegramLink } from '#lib/server/links.js';
 import { STORAGE_CHAT_ID, telegramEnabled } from '#lib/server/config.js';
 import { record } from '#lib/server/audit.js';
+import { parseRemoteUrl } from '#lib/server/remote.js';
+import { createImportJob, scheduleImportJob } from '#lib/server/importJobs.js';
 
 /** Offer the chats the bot already knows, plus the configured storage chat. */
 export async function GET(event) {
@@ -32,6 +34,30 @@ export async function POST(event) {
 	const { user, error } = requireUser(event);
 	if (error) return error;
 	const body = await safeJson(event.request);
+
+	if (body.url !== undefined || body.kind === 'url') {
+		let parsedUrl;
+		try {
+			parsedUrl = parseRemoteUrl(body.url);
+		} catch (err) {
+			return json({ error: err.message }, 400);
+		}
+		record({
+			userId: user.id,
+			action: 'import.request',
+			detail: parsedUrl.href.slice(0, 300),
+			ip: event.getClientAddress?.() ?? null
+		});
+		const job = createImportJob({
+			userId: user.id,
+			kind: 'url',
+			source: parsedUrl.href,
+			parentId: body.parentId || null,
+			name: body.name || null
+		});
+		scheduleImportJob(job.id);
+		return json({ job, statusUrl: `/api/import/${job.id}` }, 202);
+	}
 
 	// Validate the input before reporting a configuration problem, so a typo
 	// never looks like a missing token.

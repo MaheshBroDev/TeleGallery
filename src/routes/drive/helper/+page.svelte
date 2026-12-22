@@ -162,7 +162,9 @@ curl -H "Authorization: Bearer ${fresh || 'tgd_YOUR_TOKEN'}" -o photo.jpg ${orig
 		<p class="mt-2 text-[11.5px] text-ink-2">
 			Range requests work on downloads, so video and audio seek. <code class="text-ink">POST /api/v1/uploads</code>
 			then <code class="text-ink">PUT …/parts/&lt;n&gt;</code> and <code class="text-ink">POST …/complete</code> handles files
-			too large for one request.
+			too large for one request; <code class="text-ink">GET /api/v1/uploads/:id</code> resumes from the parts already received.
+			The CLI resumes interrupted uploads automatically, and <code class="text-ink">POST /api/v1/imports</code> queues Telegram links
+			or public URLs as background jobs.
 		</p>
 	</section>
 </div>

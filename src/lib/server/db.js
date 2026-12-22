@@ -224,3 +224,40 @@ CREATE TABLE IF NOT EXISTS tg_logins (
 	expires_at TEXT NOT NULL
 );
 `);
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS import_jobs (
+	id TEXT PRIMARY KEY,
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	kind TEXT NOT NULL CHECK(kind IN ('telegram','url')),
+	source TEXT NOT NULL,
+	chat_id TEXT,
+	parent_id TEXT,
+	name TEXT,
+	status TEXT NOT NULL CHECK(status IN ('queued','running','done','error')),
+	file_id TEXT,
+	duplicate INTEGER NOT NULL DEFAULT 0,
+	error TEXT,
+	size INTEGER NOT NULL DEFAULT 0,
+	total_parts INTEGER NOT NULL DEFAULT 0,
+	received_parts INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_import_jobs_user ON import_jobs(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_import_jobs_status ON import_jobs(status, updated_at);
+
+CREATE TABLE IF NOT EXISTS dav_uploads (
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	parent_key TEXT NOT NULL,
+	parent_id TEXT,
+	name TEXT NOT NULL,
+	upload_id TEXT NOT NULL,
+	total INTEGER NOT NULL,
+	received INTEGER NOT NULL DEFAULT 0,
+	temp_path TEXT NOT NULL,
+	mime TEXT,
+	updated_at TEXT NOT NULL,
+	PRIMARY KEY (user_id, parent_key, name)
+);
+`);

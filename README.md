@@ -142,7 +142,12 @@ node server.js            # PORT / HOST and .env are respected
 
 ## Large files, resume and the cache
 
-Uploads are chunked and resumable. The browser keeps a pending summary; after a reload or a dropped connection, the drive shows the pending upload and asks for the same file again, then sends only the missing parts. The server exposes the received parts at `GET /api/upload/status?fileId=...`; `GET /api/upload/pending` lists the pending uploads.
+Uploads are chunked and resumable across every upload surface:
+
+- **Browser:** the drive keeps a pending summary; after a reload or a dropped connection it shows the pending upload, asks for the same file again, verifies its size and fingerprint, and sends only the missing parts. `GET /api/upload/status?fileId=...` reports received parts and `GET /api/upload/pending` lists pending uploads.
+- **API and CLI:** `POST /api/v1/uploads` accepts `{ name, size, mime, parentId, fingerprint }`, lists pending uploads at `GET /api/v1/uploads`, reports progress at `GET /api/v1/uploads/:id`, and aborts at `DELETE /api/v1/uploads/:id`. Part PUTs are idempotent. The CLI fingerprints the first 1 MiB, finds a matching pending upload, resumes only missing parts, and retries transient part failures automatically.
+- **WebDAV / rclone:** `PUT` streams into a temp file instead of buffering the whole body in memory. Partial uploads use `Content-Range: bytes start-end/total`; an incomplete range answers `308` with `Range`, `X-TeleDrive-Received`, `X-TeleDrive-Total` and `X-TeleDrive-Upload-Id`, and `HEAD` reports the same progress. Sending the next range resumes the upload, and the finished file replaces the target path atomically.
+- **Remote URL:** the import dialog and `POST /api/import` / `POST /api/v1/imports` accept `{ url, parentId?, name? }` and queue a background fetch into Telegram-backed storage. Job status is available at `GET /api/import/:id` (browser) or `GET /api/v1/imports/:id` (token), with `receivedParts` / `totalParts` progress. Only public http(s) URLs are allowed; localhost, private, link-local and reserved addresses are rejected.
 
 Downloads stream from Telegram. A part with no storage reference answers `502` before the body, and a full download uses chunked framing so a mid-stream failure cannot look like a complete short file. Ranges still answer `206` with a `content-range`; `HEAD` still gives the metadata.
 
@@ -243,6 +248,15 @@ The server calls `copyMessage` to move the message into your storage chat. **The
 never pass through the server**, so the import is instant at any size and there is no
 50 MB ceiling on it. One `parts` row is then written pointing at the copied document,
 which means an imported file downloads through exactly the same path as an upload.
+
+The same import is available as a background job through the token API:
+`POST /api/v1/imports` with `{ "link": "https://t.me/...", "chatId": "-100..." }` returns
+`202` with a job; poll `GET /api/v1/imports/:id` for `status`, `fileId` and `duplicate`,
+or list jobs at `GET /api/v1/imports`. To fetch a file from a public HTTP(S) URL instead,
+send `{ "url": "https://example.com/file.zip", "parentId": null, "name": null }` to either
+`POST /api/v1/imports` (token) or `POST /api/import` (browser session). The server streams
+the download to disk, stores it in chunks up to `MAX_FILE_SIZE`, and records progress on
+the job. Private and local network destinations are blocked.
 
 **Requirements and limits.** The bot must be able to read the source chat — a member of
 the group, or an admin of the channel. Telegram will not let a bot copy from a private
