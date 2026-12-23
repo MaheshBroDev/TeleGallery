@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 
 const CONFIG_DIR = path.join(os.homedir(), '.config', 'teledrive');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
-const DEFAULT_BASE = 'https://teledrive.bot.ru';
+const DEFAULT_BASE = 'https://teledrive.bot.nu';
 
 function readConfig() {
 	let file = {};
